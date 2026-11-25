@@ -1,70 +1,61 @@
 # AGENTS.md — NexRedes
 
-SPA React 18 + Vite 5, sem TypeScript, sem Tailwind, sem testes.
-UI 100% em pt-BR — manter labels, mensagens e textos de commit em português.
+SPA React 18 + Vite 5, JS puro; sem TS, Tailwind, testes, lint, CI ou backend.
+UI e textos de commit em pt-BR.
 
 ## Comandos
 
-- `npm run dev` — dev server (verificação manual das telas)
-- `npm run build` — produção (script chama `node ./node_modules/vite/bin/vite.js build` de propósito; não "corrigir")
-- `npm run preview` — serve o `dist/`
-- Não há lint, typecheck, testes nem CI. Verificação = `npm run build` passa + revisar no dev server.
+- `npm run dev` — dev server (verificação manual das telas).
+- `npm run build` — produção; o script chama `node ./node_modules/vite/bin/vite.js build` de propósito, não "corrigir".
+- `npm run preview` — serve o `dist/`.
+- Não há lint/typecheck/testes: verificar com build + dev server.
+- `.gitignore` cobre só `.env`; `node_modules/` e `dist/` continuam commitados (problema conhecido). Não rodar `npm install`/`npm update` sem necessidade; não commitar artefatos de build sem pedir.
 
-## Git — cuidado
+## Git
 
-- Não existe `.gitignore` e `node_modules/` + `dist/` estão commitados (problema conhecido, não intencional). Não rodar `npm install`/`npm update` sem necessidade — gera diff gigante. Não commitar artefatos de build novos sem pedir.
-- Branches por tela, em português: `Tela-de-Login`, `Tela-Controle-de-Redes`; padrão é `main`.
-- Commits curtos em português (ex.: "IA-2").
+- Branches em português (ex.: `Tela-de-Login`, `Tela-Controle-de-Redes`); padrão `main`. Commits curtos em pt-BR (ex.: `IA-2`).
 
-## Arquitetura
+## Entrypoints e navegação
 
-- Sem router: `src/App.jsx` alterna views (`login | signup | forgot | success | dashboard`) via `useState`; a página da sala é um estado interno do Dashboard (`salaAbertaId`). Não instalar react-router sem perguntar (deps: só react/react-dom).
-- Auth fake e local: `src/utils/storage.js` grava em `localStorage` (chave `nexredes_users`); username/email normalizados para minúsculas; senha comparada em texto puro (demo intencional).
-- **Isolamento por usuário**: cada usuário só vê os próprios dados. Sessão = marcador em `sessionStorage` (chave `nexredes_sessao`, por aba) gerenciado por `src/utils/sessao.js` (`iniciarSessao` no login, `encerrarSessao` no logout — só no `App.jsx`). Dados de negócio vivem em chaves por dono (`nexredes_salas:<username>`, `nexredes_testes:<username>`, `nexredes_modelos_etiqueta:<username>`, `nexredes_config:<username>`) + carimbo `usuario` em cada registro, validado na leitura (segunda camada, tipo user_id + RLS). Regras: o dono SEMPRE deriva da sessão na camada de dados (`usuarioDaSessao`/`chaveDeUsuario`), nunca de parâmetros do front; sem sessão, leitura devolve vazio e gravação lança erro; entidades filhas (racks, portas, pontos, falhas) herdam o dono da sala. Dados legados (chaves sem sufixo) migram para o 1º usuário cadastrado via `src/utils/migracao.js`, chamada pelas próprias camadas. Não adicionar user_id a formulários nem criar chaves globais de dados.
-- Salas persistem via camada de dados `src/utils/salas.js` (`listarSalas`, `criarSala`, `editarSala`, `excluirSala`), em `localStorage` (chave por usuário `nexredes_salas:<username>`), começando vazio, sem seed. Trocar por backend = trocar só essa camada.
-- Status da sala é DERIVADO das falhas (`calcularStatus`): falha ativa crítica → crítico; falha ativa baixa/atenção → atenção; senão operacional. Status nunca é salvo nem digitado.
-- Busca do dashboard filtra por nome, código, prédio e nome de equipamento; ordenação client-side com `localeCompare(..., 'pt-BR')`.
-- Componentes da sala em `src/components/sala/`: `SalaModal` (criação/edição, 6 seções em blocos), `SalaDetalhe` (página "Acessar" com abas "Visão geral"/"Racks" + navegação rack→equipamento via estado interno), `SalaVisaoGeral` (conteúdo da aba Visão geral), `ListaPontosRede`, `ListaEquipamentos`, `ListaFalhas`, `ConfirmDialog`, `Campo` (campos com rótulo/erro; `CampoSelect` aceita opções `{valor, label, desabilitada}`), `opcoes.js` (cores, ícones, tipos, gravidades, status). Toast: `src/components/Toast.jsx`.
-- Cartão tracejado "Criar mais uma sala" é sempre o último item da grade; menu "⋮" do cartão tem Editar/Excluir (exclusão pede confirmação).
-- Ícones: SVG inline feitos à mão em `src/components/icons.jsx` — não usar biblioteca de ícones; ícones novos entram lá.
-- CSS: `src/App.css` (telas de auth) + `src/components/Dashboard.css` (dashboard) + `src/components/sala/*.css` + `src/components/rack/rack.css` (módulo de racks) + `src/components/Toast.css`, cada um importado pelo componente correspondente.
+- `src/main.jsx` monta `App`; `src/App.jsx` controla só o ciclo de auth (`login|signup|forgot|success`, logout/sessão), rota desconhecida (`NaoEncontrada`) e renderiza `Dashboard` quando autenticado.
+- Existe mini-router sem biblioteca: `src/utils/rotas.js` (`analisarRota`, `navegar` com `pushState`/`popstate`); `Dashboard` deriva a vista da URL. Rotas: `/`, `/redes`|`/redes/pontos`[`/:id`], `/redes/testes`, `/redes/etiquetas`, `/equipamentos`, `/relatorios`, `/configuracoes`. Não instalar react-router.
+- `Dashboard` detém `salaAbertaId`, `focoSala` (rack→equipamento→porta vindos de pontos/equipamentos) e `presetEtiquetas`; passa `onDadosAlterados` aos filhos para recarregar após mutações. `SalaDetalhe` guarda aba/rack/equipamento em estado interno (sem URL).
+- Aparência: `config.aparencia` (tema/acento/fonte/densidade) é aplicada como classes/variáveis em `<html>`; `telaInicial` redireciona só no mount em `/` — depois a URL é soberana.
 
-## Módulo de racks (switches e patch panels)
+## Auth e isolamento por usuário
 
-- Página da sala tem abas "Visão geral" e "Racks"; a navegação interna (rack aberto → equipamento aberto) é estado de `SalaDetalhe.jsx` (aba, rackAbertoId, equipamentoAbertoId), sem router. `Dashboard` passa `onDadosAlterados` para `SalaDetalhe` recarregar as salas após cada mutação.
-- Camada de dados: `src/utils/racks.js` — racks ANINHADOS no objeto da sala (`sala.racks`, mesma chave `nexredes_salas`). Consultas são funções puras sobre o objeto `sala`; mutações recebem ids, recarregam, aplicam e salvam de uma vez. Trocar por backend = trocar só essa camada. `salas.js` exporta `carregarSalas`/`salvarSalas` e `editarSala` preserva `racks` (não adicionar racks ao `normalizarItens` — apagaria os racks ao editar a sala).
-- Modelo: Rack {id, salaId, nome, alturaU, localizacao, observacoes, equipamentos}; Equipamento {id, rackId, tipo switch|patch_panel, nome, modelo, quantidadePortas, quantidadeUplink, posicaoU (1U fixo por equipamento), ipGerencia, categoriaCaboPadrao, observacoes, portas}; Porta {id, numero, lado frente|verso (só PP — PP de N portas = 2N registros), sfp, nome, estado, dispositivoConectado, pontoRede, vinculo {equipamentoId, portaId, lado}, categoriaCabo, comprimentoM, velocidade, poe, vlanNativa, vlansPermitidas, uplink, ultimoTeste, falhaId, observacao}.
-- Estado VISUAL da porta é sempre calculado por `calcularEstadoPorta` (prioridade: bloqueada > critica > atencao > uplink > aguardando > certificada > livre) — cores/ícones em `src/components/rack/opcoes.js` (`ESTADOS_PORTA`); nunca salvar cor/estado visual.
-- Vínculos são bidirecionais e espelhados (`salvarPorta` desfaz o antigo dos dois lados e espelha o novo; categorias de cabo sincronizam). Dropdowns só oferecem portas livres.
-- "Registrar falha nesta porta" cria registro em `sala.falhas` (alvo "EQUIP / porta N") + `porta.falhaId`; resolver na aba Falhas devolve a porta ao normal automaticamente. Excluir equipamento/rack desfaz vínculos do outro lado e remove falhas ATIVAS de porta (resolvidas ficam como histórico).
-- Componentes em `src/components/rack/`: `ListaRacks`, `RackModal`, `RackDetalhe` (+`RackVista` desenho em U), `EquipamentoModal`, `Porta` (quadradinho cor+ícone+tooltip), `FaixaPortas` (switch 2 fileiras ímpares/pares + SFP à direita; PP 1 fileira, 2 se >26), `LegendaPortas` (clicável, filtra), `ResumoPortas`, `FiltrosPortas`, `TabelaPortas` (switch), `TabelaPortasPP` (agregada frente/verso), `PainelPorta` (drawer individual + lote), `PaginaSwitch`, `PaginaPatchPanel`, `Trilha` (breadcrumb), `opcoes.js`.
-- Reduzir quantidade de portas/uplinks é bloqueado quando há dados acima do novo limite (`portaTemDados`, `portaBloqueanteReducao`).
-- Teclado: setas navegam entre portas na faixa (roving tabindex), Enter abre o painel, Esc fecha painel/modais.
+- `utils/storage.js`: usuários em `localStorage.nexredes_users`; username/email em minúsculas; senha em texto puro (demo intencional). `utils/sessao.js`: marcador em `sessionStorage.nexredes_sessao` (por aba), válido só se o usuário existir; `iniciarSessao`/`encerrarSessao` apenas em `App.jsx`.
+- Dono SEMPRE derivado da sessão na camada de dados (`usuarioDaSessao`/`chaveDeUsuario`), nunca de parâmetro do front. Sem sessão: leitura vazia, gravação lança. Carimbo `usuario` é revalidado na leitura; filhos (racks, portas, pontos, falhas) herdam o dono da sala. Chaves legadas sem sufixo migram para o 1º usuário (`utils/migracao.js`). Não criar `user_id` em formulário nem chave global de dados.
 
-## Cores
+## Camadas de dados (trocar backend = trocar só a camada)
 
-Auth e dashboard têm acentos DIFERENTES de propósito — não unificar.
+- `utils/salas.js`: `nexredes_salas:<user>`, começa vazio; exporta `carregarSalas`/`salvarSalas` para as outras camadas. `editarSala` preserva `racks` e `pontos` — não incluí-los em `normalizarItens`.
+- `utils/racks.js`: racks/equipamentos/portas aninhados em `sala.racks` (mesma chave das salas). Consultas são puras sobre a sala; mutações recarregam, aplicam e salvam de uma vez.
+- `utils/pontos.js`: pontos em `sala.pontos`; ao salvar, marca portas do PP/switch e espelha o vínculo frente do PP ↔ porta do switch quando ambos os lados estão livres.
+- `utils/testes.js`: `nexredes_testes:<user>`; histórico imutável (novo teste nunca sobrescreve, guarda snapshot do ponto/sala e sobrevive à exclusão do ponto).
+- `utils/etiquetas.js`: `nexredes_modelos_etiqueta:<user>` + `nexredes_config:<user>`; `obterConfig` mescla o salvo sobre `CONFIG_PADRAO` — toda chave nova de config deve entrar no default.
+- Status da sala é derivado de `calcularStatus(falhas)` (crítica ativa → crítico; qualquer ativa → atenção; senão operacional); nunca salvo ou digitado.
+- Relatórios/exportação usam `utils/exportacao.js` (CSV/XLSX/JSON); importação de pontos, `utils/importacao.js`; backup/restore em Configurações → Dados.
 
-Telas de auth — usar as variáveis de `:root` em `src/App.css`:
+## Módulos e convenções de UI
 
-- `--primary: #4f46e5` (índigo), hover `--primary-hover: #4338ca`
-- `--error: #dc2626` · `--success: #047857` · `--info: #2563eb`
-- `--text: #1f2937` · `--muted: #6b7280` · `--border: #d1d5db` · `--bg: #f1f2f4`
-- Fundos de alerta: erro `#fef2f2`, sucesso `#ecfdf5`, info `#eff6ff`
+- `components/sala/`: `SalaModal` (6 seções), `SalaDetalhe` (abas Visão geral/Racks), `SalaVisaoGeral`, listas de pontos/equipamentos/falhas, `ConfirmDialog`, `Campo` (`CampoSelect` aceita strings ou `{valor,label,desabilitada}`; desabilitada aparece "(ocupada)"), `opcoes.js`.
+- Cartão tracejado "Criar mais uma sala"/"Criar sua primeira sala" sempre por último; menu `⋮` com Editar/Excluir (exclusão pede confirmação). Busca: nome, código, prédio, nome de equipamento; ordenação `localeCompare(..., 'pt-BR')`.
+- `components/rack/`: `ListaRacks`, `RackModal`, `RackDetalhe`/`RackVista`, `EquipamentoModal`, `FaixaPortas`, `LegendaPortas`, `ResumoPortas`, `FiltrosPortas`, `TabelaPortas`/`TabelaPortasPP`, `PainelPorta`, `PaginaSwitch`/`PaginaPatchPanel`, `Trilha`, `SeletorVinculo`, `opcoes.js`.
+- `components/redes/` (Pontos/Testes/Etiquetas com URL própria), `components/equipamentos/`, `components/relatorios/`, `components/configuracoes/` (seções), `Notificacoes.jsx`, `Toast.jsx`.
+- Ícones: SVG inline em `components/icons.jsx` — não instalar biblioteca de ícones.
+- CSS por módulo, importado por quem usa: `App.css` (auth, vem de `main.jsx`), `Dashboard.css`, `Notificacoes.css`, `aparencia.css`, `sala/*.css`, `rack/rack.css`, `redes/redes.css`, `equipamentos/equipamentos.css`, `relatorios/relatorios.css`, `Toast.css`.
 
-Dashboard (`Dashboard.css`, hex fixos):
+## Racks — regras que não são óbvias
 
-- Primário/foco: azul `#2563eb` (anel `rgba(37,99,235,.12)`)
-- CTA destaque (`.btn-new` "Nova sala", `.room-access`): roxo `#7c3aed`, hover `#6d28d9`
-- Badge de notificação: vermelho `#ef4444`
+- Modelo: Rack `{id,salaId,nome,alturaU,localizacao,observacoes,equipamentos}`; Equipamento `{id,rackId,tipo switch|patch_panel,nome,modelo,quantidadePortas,quantidadeUplink,posicaoU,ipGerencia,categoriaCaboPadrao,observacoes,portas}` (1U fixo); Porta `{id,numero,lado frente|verso (PP: 2N registros),sfp,nome,estado,dispositivoConectado,pontoRede,vinculo{equipamentoId,portaId,lado},categoriaCabo,comprimentoM,velocidade,poe,vlanNativa,vlansPermitidas,uplink,ultimoTeste,falhaId,observacao}`. Cor/estado VISUAL nunca é salvo.
+- `calcularEstadoPorta` (prioridade real): bloqueada > critica > atencao > uplink > livre > certificada > aguardando. Cores/ícones em `rack/opcoes.js` (`ESTADOS_PORTA`).
+- Vínculos são bidirecionais e espelhados (`salvarPorta` desfaz o antigo dos dois lados e sincroniza categoria de cabo); dropdowns só oferecem portas livres.
+- "Registrar falha nesta porta" cria em `sala.falhas` (alvo `EQUIP / porta N`) + `porta.falhaId`; resolver na aba Falhas normaliza a porta. Excluir equipamento/rack desfaz vínculos e remove falhas ATIVAS de porta (resolvidas ficam como histórico).
+- Reduzir portas/uplinks é bloqueado se houver dados acima do novo limite (`portaBloqueanteReducao`, validação de SFP em `validarEquipamento`). Teclado: setas navegam na faixa (roving tabindex), Enter abre painel, Esc fecha painel/modais.
 
-Status das salas (cor · fundo): `operacional` `#15803d` · `#ecfdf5` — `.st-ok`; `atencao` `#b45309` · `#fffbeb` — `.st-warn`; `critico` `#b91c1c` · `#fef2f2` — `.st-crit`.
+## Cores e logo
 
-Cor de identidade por sala: campo `color` em cada item de `ROOMS` (paleta atual: `#2563EB`, `#7C3AED`, `#F59E0B`, `#EF4444`, `#16A34A`), aplicada via `style={{ '--room-color': room.color }}` no RoomCard; CSS usa `var(--room-color, #2563eb)`.
-
-Logo — unificada em auth e dashboard, não divergir:
-
-- `Logo.jsx` e `.topbar-brand` (Dashboard.jsx) seguem o mesmo padrão: `NetworkIcon` (stroke) + texto "NexRedes", tudo em azul `#2563eb`
-- Texto: Poppins 800, 20px, sem gradiente
-
-Fontes: Inter (UI) e Poppins (só o logo), via Google Fonts no `index.html`.
+- Auth e dashboard têm acentos diferentes de propósito — não unificar. Auth: variáveis de `App.css` (`--primary: #4f46e5`, etc.); dashboard: azul `#2563eb` (foco), CTA roxo `#7c3aed`, badge `#ef4444`. Status da sala: `.st-ok` `#15803d`/`#ecfdf5`, `.st-warn` `#b45309`/`#fffbeb`, `.st-crit` `#b91c1c`/`#fef2f2`.
+- Cor por sala: `room.color` (paleta `#2563EB`, `#7C3AED`, `#F59E0B`, `#EF4444`, `#16A34A`) aplicada em `--room-color` no `RoomCard`.
+- Logo idêntico em auth/dashboard: `NetworkIcon` + "NexRedes", `#2563eb`, Poppins 800 20px, sem gradiente; fontes Inter (UI) e Poppins (logo) via `index.html`.
