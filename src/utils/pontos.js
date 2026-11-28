@@ -1,7 +1,6 @@
 // Camada de dados dos pontos de rede estruturados (aba "Redes").
-// Persistência: dentro do objeto de cada sala (chave nexredes_salas), em
-// `sala.pontos` — aninhados como os racks, para acompanhar o ciclo de vida
-// da sala. Trocar por backend = trocar só essa camada.
+// Persistência real no Neon, dentro do objeto de cada sala, em `sala.pontos`
+// — aninhados como os racks, para acompanhar o ciclo de vida da sala.
 //
 // Um ponto guarda a cadeia: identificação → patch panel/porta → porta de
 // switch → categoria do cabo. Ao salvar, as portas envolvidas são marcadas
@@ -13,11 +12,10 @@
 import { carregarSalas, salvarSalas } from './salas'
 import { agoraISO } from './datas'
 import { calcularEstadoPorta, registrarHistorico } from './racks'
+import { novoId } from './ids'
 
-function criarIdItem(prefixo) {
-  return `${prefixo}-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`
+function criarIdItem() {
+  return novoId()
 }
 
 function texto(valor) {
