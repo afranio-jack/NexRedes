@@ -1,0 +1,1338 @@
+// Repositório central do NexRedes.
+//
+// O front continua trabalhando com o objeto aninhado em camelCase (salas →
+// racks → equipamentos → portas, pontos, falhas). Este módulo é o único lugar
+// que conhece os nomes das tabelas/colunas normalizadas: ele monta o objeto do
+// front na leitura e desmonta na gravação. Todas as consultas são
+// parametrizadas e sempre filtram por usuario_id (vindo da sessão).
+
+import { sql, linhas, primeiraLinha, comTransacao } from './db.js'
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+
+function erroHttp(status, mensagem) {
+  const erro = new Error(mensagem)
+  erro.status = status
+  return erro
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+function texto(valor, padrao = '') {
+  if (valor === null || valor === undefined) return padrao
+  return String(valor).trim()
+}
+
+function inteiro(valor, padrao = 0) {
+  const numero = Number(valor)
+  return Number.isInteger(numero) ? numero : padrao
+}
+
+function booleano(valor) {
+  return valor === true || valor === 1 || valor === '1' || valor === 'sim'
+}
+
+function lista(valor) {
+  return Array.isArray(valor) ? valor : []
+}
+
+function objeto(valor) {
+  return valor && typeof valor === 'object' && !Array.isArray(valor)
+    ? valor
+    : {}
+}
+
+function jsonValor(valor, padrao) {
+  if (valor === null || valor === undefined) return padrao
+  if (typeof valor === 'string') {
+    try {
+      return JSON.parse(valor)
+    } catch {
+      return padrao
+    }
+  }
+  return valor
+}
+
+function umDe(valor, permitidos, padrao) {
+  return permitidos.includes(valor) ? valor : padrao
+}
+
+function uuid(valor, mensagem = 'Identificador inválido') {
+  const id = texto(valor)
+  if (!UUID_REGEX.test(id)) throw erroHttp(400, mensagem)
+  return id.toLowerCase()
+}
+
+function paraISO(valor) {
+  if (!valor) return null
+  if (valor instanceof Date) return valor.toISOString()
+  const data = new Date(valor)
+  return Number.isNaN(data.getTime()) ? null : data.toISOString()
+}
+
+function instanteOuNull(valor) {
+  if (!valor) return null
+  const data = new Date(valor)
+  return Number.isNaN(data.getTime()) ? null : data
+}
+
+function dataParaISO(valor) {
+  if (!valor) return ''
+  if (valor instanceof Date) return valor.toISOString().slice(0, 10)
+  return String(valor).slice(0, 10)
+}
+
+function dataOuNull(valor) {
+  const bruto = texto(valor)
+  if (!bruto) return null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(bruto)) return bruto
+  const data = new Date(bruto)
+  return Number.isNaN(data.getTime()) ? null : data.toISOString().slice(0, 10)
+}
+
+function hojeISO() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+const TIPOS_SALA = [
+  'Administrativo',
+  'Sala de aula',
+  'Laboratório',
+  'Sala de hardware/CPD',
+  'Outro',
+]
+const CORES_SALA = ['azul', 'roxo', 'verde', 'laranja', 'vermelho']
+const ICONES_SALA = [
+  'predio',
+  'servidor',
+  'usuarios',
+  'equipe',
+  'financas',
+  'rede',
+  'casa',
+  'grafico',
+]
+const GRAVIDADES = ['baixa', 'atencao', 'critica']
+const STATUS_FALHA = ['aberta', 'em_andamento', 'resolvida']
+const ESTADOS_PORTA = ['ativa', 'desativada', 'reservada']
+const TIPOS_DISPOSITIVO = [
+  '',
+  'computador',
+  'impressora',
+  'access_point',
+  'camera',
+  'telefone',
+  'outro',
+]
+const VELOCIDADES = ['auto', '10/100', '1gbps', '2.5gbps', '10gbps']
+const MODOS_POE = ['desligado', 'poe', 'poe+', 'poe++']
+const RESULTADOS_TESTE = ['SEM_TESTE', 'PASS', 'FAIL']
+const MAPAS_FIOS = ['', 'OK', 'Falha']
+const TIPOS_EQUIPAMENTO_SALA = [
+  'Máquina',
+  'Roteador',
+  'Access point',
+  'Servidor',
+  'Outro',
+  'Switch',
+  'Patch panel',
+  'Rack',
+]
+
+// ---------------------------------------------------------------------------
+// Leitura — salas
+// ---------------------------------------------------------------------------
+
+function portaDeLinha(linha, ladoPadrao = null) {
+  return {
+    id: linha.id,
+    numero: linha.numero,
+    lado: linha.lado ?? ladoPadrao,
+    sfp: linha.tipo === 'uplink',
+    nome: linha.nome,
+    estado: linha.estado,
+    dispositivoConectado: {
+      tipo: linha.dispositivo_tipo,
+      nome: linha.dispositivo_nome,
+      mac: linha.dispositivo_mac,
+      ip: linha.dispositivo_ip,
+    },
+    pontoRede: {
+      pontoId: null,
+      identificacao: linha.ponto_rede_identificacao || '',
+      local: linha.ponto_rede_local || '',
+    },
+    vinculo: null,
+    categoriaCabo: linha.categoria_cabo,
+    comprimentoM: linha.comprimento_m,
+    velocidade: linha.velocidade,
+    poe: linha.poe,
+    vlanNativa: linha.vlan_nativa,
+    vlansPermitidas: linha.vlans_permitidas,
+    uplink: { ativo: linha.uplink_ativo, destino: linha.uplink_destino },
+    ultimoTeste: linha.ultimo_teste,
+    dataUltimoTeste: paraISO(linha.data_ultimo_teste),
+    falhaId: linha.falha_id,
+    observacao: linha.observacao,
+    historico: jsonValor(linha.historico, []),
+  }
+}
+
+function equipamentoDeLinha(linha, tipo) {
+  return {
+    id: linha.id,
+    rackId: linha.rack_id,
+    tipo,
+    nome: linha.nome,
+    modelo: linha.modelo,
+    quantidadePortas: linha.quantidade_portas,
+    quantidadeUplink: tipo === 'switch' ? linha.quantidade_uplinks : 0,
+    posicaoU: linha.posicao_u,
+    ipGerencia: linha.endereco_ip,
+    categoriaCaboPadrao: tipo === 'patch_panel' ? linha.categoria_cabo : '',
+    observacoes: linha.observacoes,
+    fabricante: linha.fabricante || '',
+    numeroSerie: linha.numero_serie || '',
+    mac: linha.mac || '',
+    dataAquisicao: dataParaISO(linha.data_aquisicao),
+    garantia: dataParaISO(linha.garantia),
+    atualizadoEm: paraISO(linha.atualizado_em),
+    portas: [],
+  }
+}
+
+export async function carregarSalas(usuarioId, username) {
+  const [
+    resultadoSalas,
+    resultadoRacks,
+    resultadoSwitches,
+    resultadoPatchPanels,
+    resultadoSwitchPortas,
+    resultadoPatchPanelPortas,
+    resultadoPontos,
+    resultadoFalhas,
+    resultadoEquipamentos,
+  ] = await Promise.all([
+    sql('SELECT * FROM salas WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
+    sql('SELECT * FROM racks WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
+    sql('SELECT * FROM switches WHERE usuario_id = $1 ORDER BY posicao_u, id', [usuarioId]),
+    sql('SELECT * FROM patch_panels WHERE usuario_id = $1 ORDER BY posicao_u, id', [usuarioId]),
+    sql('SELECT * FROM switch_portas WHERE usuario_id = $1 ORDER BY numero, id', [usuarioId]),
+    sql('SELECT * FROM patch_panel_portas WHERE usuario_id = $1 ORDER BY numero, lado, id', [usuarioId]),
+    sql('SELECT * FROM pontos_rede WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
+    sql('SELECT * FROM falhas WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
+    sql('SELECT * FROM equipamentos_sala WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
+  ])
+
+  const salasPorId = new Map()
+  const salas = linhas(resultadoSalas).map((linha) => {
+    const sala = {
+      id: linha.id,
+      usuario: username,
+      nome: linha.nome,
+      codigo: linha.identificacao,
+      tipo: linha.tipo,
+      cor: linha.cor,
+      icone: linha.icone,
+      responsavel: linha.responsavel,
+      observacoes: linha.observacoes,
+      predio: linha.predio,
+      andar: linha.andar,
+      descricaoLocalizacao: linha.descricao_localizacao,
+      quantidadeMaquinas: linha.quantidade_maquinas,
+      tiposMaquinas: linha.tipos_maquinas,
+      racks: [],
+      pontos: [],
+      pontosRede: [],
+      equipamentos: [],
+      falhas: [],
+      criadoEm: paraISO(linha.criado_em),
+      atualizadoEm: paraISO(linha.atualizado_em),
+    }
+    salasPorId.set(sala.id, sala)
+    return sala
+  })
+
+  const racksPorId = new Map()
+  for (const linha of linhas(resultadoRacks)) {
+    const sala = salasPorId.get(linha.sala_id)
+    if (!sala) continue
+    const rack = {
+      id: linha.id,
+      salaId: linha.sala_id,
+      nome: linha.nome,
+      alturaU: linha.altura_u,
+      localizacao: linha.localizacao_na_sala,
+      observacoes: linha.observacoes,
+      equipamentos: [],
+    }
+    racksPorId.set(rack.id, rack)
+    sala.racks.push(rack)
+  }
+
+  const equipamentosPorId = new Map()
+  const switchPorId = new Map()
+  const patchPanelPorId = new Map()
+
+  for (const linha of linhas(resultadoSwitches)) {
+    const rack = racksPorId.get(linha.rack_id)
+    if (!rack) continue
+    const equipamento = equipamentoDeLinha(linha, 'switch')
+    equipamentosPorId.set(equipamento.id, equipamento)
+    switchPorId.set(equipamento.id, equipamento)
+    rack.equipamentos.push(equipamento)
+  }
+  for (const linha of linhas(resultadoPatchPanels)) {
+    const rack = racksPorId.get(linha.rack_id)
+    if (!rack) continue
+    const equipamento = equipamentoDeLinha(linha, 'patch_panel')
+    equipamentosPorId.set(equipamento.id, equipamento)
+    patchPanelPorId.set(equipamento.id, equipamento)
+    rack.equipamentos.push(equipamento)
+  }
+
+  const portaSwitchPorId = new Map()
+  const portaPatchPanelPorId = new Map()
+  const switchIdPorPorta = new Map()
+  const patchPanelIdPorPorta = new Map()
+
+  for (const linha of linhas(resultadoSwitchPortas)) {
+    const equipamento = switchPorId.get(linha.switch_id)
+    if (!equipamento) continue
+    const porta = portaDeLinha(linha, null)
+    equipamento.portas.push(porta)
+    portaSwitchPorId.set(porta.id, porta)
+    switchIdPorPorta.set(porta.id, equipamento.id)
+  }
+  for (const linha of linhas(resultadoPatchPanelPortas)) {
+    const equipamento = patchPanelPorId.get(linha.patch_panel_id)
+    if (!equipamento) continue
+    const porta = portaDeLinha(linha, 'frente')
+    equipamento.portas.push(porta)
+    portaPatchPanelPorId.set(porta.id, porta)
+    patchPanelIdPorPorta.set(porta.id, equipamento.id)
+  }
+
+  // Vínculo frente do patch panel ↔ porta do switch (armazenado só na frente).
+  for (const linha of linhas(resultadoPatchPanelPortas)) {
+    if (!linha.switch_porta_id) continue
+    const frente = portaPatchPanelPorId.get(linha.id)
+    const portaSwitch = portaSwitchPorId.get(linha.switch_porta_id)
+    const patchPanel = patchPanelPorId.get(linha.patch_panel_id)
+    const switchEquipamento = portaSwitch
+      ? switchPorId.get(switchIdPorPorta.get(portaSwitch.id))
+      : null
+    if (!frente || !portaSwitch || !patchPanel || !switchEquipamento) continue
+    frente.vinculo = {
+      equipamentoId: switchEquipamento.id,
+      portaId: portaSwitch.id,
+      lado: null,
+    }
+    portaSwitch.vinculo = {
+      equipamentoId: patchPanel.id,
+      portaId: frente.id,
+      lado: 'frente',
+    }
+  }
+
+  // Pontos: o vínculo com o verso e com a porta do switch é armazenado no
+  // próprio ponto; as marcas `pontoRede` das portas são derivadas dele.
+  for (const linha of linhas(resultadoPontos)) {
+    const sala = salasPorId.get(linha.sala_id)
+    if (!sala) continue
+    const verso = linha.patch_panel_porta_id
+      ? portaPatchPanelPorId.get(linha.patch_panel_porta_id)
+      : null
+    const portaSwitch = linha.switch_porta_id
+      ? portaSwitchPorId.get(linha.switch_porta_id)
+      : null
+    const patchPanel = verso
+      ? patchPanelPorId.get(patchPanelIdPorPorta.get(verso.id))
+      : null
+    const switchEquipamento = portaSwitch
+      ? switchPorId.get(switchIdPorPorta.get(portaSwitch.id))
+      : null
+    const ponto = {
+      id: linha.id,
+      identificacao: linha.identificacao,
+      salaId: linha.sala_id,
+      patchPanelId: patchPanel?.id ?? null,
+      portaPatchPanelId: verso?.id ?? null,
+      portaPatchPanel: verso?.numero ?? null,
+      switchId: switchEquipamento?.id ?? null,
+      portaSwitchId: portaSwitch?.id ?? null,
+      portaSwitch: portaSwitch?.numero ?? null,
+      categoriaCabo: linha.categoria_cabo,
+      observacoes: linha.observacoes,
+      criadoEm: paraISO(linha.criado_em),
+    }
+    sala.pontos.push(ponto)
+    if (verso) verso.pontoRede.pontoId = ponto.id
+    if (portaSwitch) portaSwitch.pontoRede.pontoId = ponto.id
+    sala.pontosRede.push({
+      id: ponto.id,
+      identificacao: ponto.identificacao,
+      patchPanelPorta: verso
+        ? `${patchPanel?.nome || 'Patch panel'} / porta ${verso.numero}`
+        : '',
+      portaSwitch: portaSwitch
+        ? `${switchEquipamento?.nome || 'Switch'} / porta ${portaSwitch.numero}`
+        : '',
+      categoriaCabo: ponto.categoriaCabo,
+      observacao: ponto.observacoes,
+    })
+  }
+
+  for (const linha of linhas(resultadoFalhas)) {
+    const sala = salasPorId.get(linha.sala_id)
+    if (!sala) continue
+    sala.falhas.push({
+      id: linha.id,
+      alvo: linha.alvo,
+      descricao: linha.descricao,
+      dataIdentificacao: dataParaISO(linha.data_identificacao),
+      gravidade: linha.gravidade,
+      status: linha.status,
+      historicoManutencao: jsonValor(linha.historico_manutencao, []),
+      criadoEm: paraISO(linha.criado_em),
+      atualizadoEm: paraISO(linha.atualizado_em),
+    })
+  }
+
+  for (const linha of linhas(resultadoEquipamentos)) {
+    const sala = salasPorId.get(linha.sala_id)
+    if (!sala) continue
+    sala.equipamentos.push({
+      id: linha.id,
+      tipo: linha.tipo,
+      nome: linha.nome,
+      fabricante: linha.fabricante,
+      modelo: linha.modelo,
+      numeroSerie: linha.numero_serie,
+      ip: linha.ip,
+      mac: linha.mac,
+      vlan: linha.vlan,
+      dataAquisicao: dataParaISO(linha.data_aquisicao),
+      garantia: dataParaISO(linha.garantia),
+      observacao: linha.observacao,
+      atualizadoEm: paraISO(linha.atualizado_em),
+    })
+  }
+
+  return salas
+}
+
+// ---------------------------------------------------------------------------
+// Gravação — salas
+// ---------------------------------------------------------------------------
+
+function montarUpsert(tabela, colunas, atualizaveis) {
+  const placeholders = colunas.map((_, indice) => `$${indice + 1}`)
+  const sets = (
+    atualizaveis || colunas.filter((coluna) => coluna !== 'id' && coluna !== 'criado_em')
+  ).map((coluna) => `${coluna} = EXCLUDED.${coluna}`)
+  return `INSERT INTO ${tabela} (${colunas.join(', ')})
+    VALUES (${placeholders.join(', ')})
+    ON CONFLICT (id) DO UPDATE SET ${sets.join(', ')}
+    WHERE ${tabela}.usuario_id = EXCLUDED.usuario_id`
+}
+
+async function executarUpsert(cliente, sqlUpsert, valores) {
+  const resultado = await cliente.query(sqlUpsert, valores)
+  if (resultado.rowCount === 0) throw erroHttp(404, 'Registro não encontrado')
+}
+
+async function garantirSemColisao(cliente, tabela, ids, usuarioId) {
+  if (ids.length === 0) return
+  const resultado = await cliente.query(
+    `SELECT 1 FROM ${tabela} WHERE id = ANY($1::uuid[]) AND usuario_id <> $2 LIMIT 1`,
+    [ids, usuarioId]
+  )
+  if (resultado.rowCount > 0) throw erroHttp(404, 'Registro não encontrado')
+}
+
+async function excluirAusentes(cliente, tabela, ids, usuarioId) {
+  await cliente.query(
+    `DELETE FROM ${tabela} WHERE usuario_id = $1 AND NOT (id = ANY($2::uuid[]))`,
+    [usuarioId, ids]
+  )
+}
+
+const COLUNAS_SALA = [
+  'id',
+  'usuario_id',
+  'nome',
+  'identificacao',
+  'tipo',
+  'cor',
+  'icone',
+  'responsavel',
+  'predio',
+  'andar',
+  'descricao_localizacao',
+  'quantidade_maquinas',
+  'tipos_maquinas',
+  'observacoes',
+  'criado_em',
+]
+const COLUNAS_FALHA = [
+  'id',
+  'usuario_id',
+  'sala_id',
+  'alvo',
+  'descricao',
+  'data_identificacao',
+  'gravidade',
+  'status',
+  'historico_manutencao',
+  'criado_em',
+]
+const COLUNAS_EQUIPAMENTO_SALA = [
+  'id',
+  'usuario_id',
+  'sala_id',
+  'tipo',
+  'nome',
+  'fabricante',
+  'modelo',
+  'numero_serie',
+  'ip',
+  'mac',
+  'vlan',
+  'data_aquisicao',
+  'garantia',
+  'observacao',
+  'criado_em',
+]
+const COLUNAS_RACK = [
+  'id',
+  'usuario_id',
+  'sala_id',
+  'nome',
+  'altura_u',
+  'localizacao_na_sala',
+  'observacoes',
+  'criado_em',
+]
+const COLUNAS_SWITCH = [
+  'id',
+  'usuario_id',
+  'rack_id',
+  'nome',
+  'marca',
+  'modelo',
+  'quantidade_portas',
+  'quantidade_uplinks',
+  'posicao_u',
+  'endereco_ip',
+  'observacoes',
+  'fabricante',
+  'numero_serie',
+  'mac',
+  'data_aquisicao',
+  'garantia',
+  'criado_em',
+]
+const COLUNAS_PATCH_PANEL = [
+  'id',
+  'usuario_id',
+  'rack_id',
+  'nome',
+  'modelo',
+  'quantidade_portas',
+  'categoria_cabo',
+  'posicao_u',
+  'observacoes',
+  'fabricante',
+  'numero_serie',
+  'mac',
+  'data_aquisicao',
+  'garantia',
+  'criado_em',
+]
+const COLUNAS_SWITCH_PORTA = [
+  'id',
+  'usuario_id',
+  'switch_id',
+  'numero',
+  'tipo',
+  'nome',
+  'estado',
+  'dispositivo_tipo',
+  'dispositivo_nome',
+  'dispositivo_mac',
+  'dispositivo_ip',
+  'ponto_rede_identificacao',
+  'ponto_rede_local',
+  'categoria_cabo',
+  'comprimento_m',
+  'velocidade',
+  'poe',
+  'vlan_nativa',
+  'vlans_permitidas',
+  'uplink_ativo',
+  'uplink_destino',
+  'ultimo_teste',
+  'data_ultimo_teste',
+  'falha_id',
+  'observacao',
+  'historico',
+  'criado_em',
+]
+const COLUNAS_PATCH_PANEL_PORTA = [
+  'id',
+  'usuario_id',
+  'patch_panel_id',
+  'numero',
+  'lado',
+  'nome',
+  'estado',
+  'dispositivo_tipo',
+  'dispositivo_nome',
+  'dispositivo_mac',
+  'dispositivo_ip',
+  'ponto_rede_identificacao',
+  'ponto_rede_local',
+  'switch_porta_id',
+  'categoria_cabo',
+  'comprimento_m',
+  'velocidade',
+  'poe',
+  'vlan_nativa',
+  'vlans_permitidas',
+  'ultimo_teste',
+  'data_ultimo_teste',
+  'falha_id',
+  'observacao',
+  'historico',
+  'criado_em',
+]
+const COLUNAS_PONTO = [
+  'id',
+  'usuario_id',
+  'sala_id',
+  'identificacao',
+  'observacoes',
+  'categoria_cabo',
+  'patch_panel_porta_id',
+  'switch_porta_id',
+  'criado_em',
+]
+
+const UPSERT_SALA = montarUpsert('salas', COLUNAS_SALA)
+const UPSERT_FALHA = montarUpsert('falhas', COLUNAS_FALHA)
+const UPSERT_EQUIPAMENTO_SALA = montarUpsert('equipamentos_sala', COLUNAS_EQUIPAMENTO_SALA)
+const UPSERT_RACK = montarUpsert('racks', COLUNAS_RACK)
+const UPSERT_SWITCH = montarUpsert('switches', COLUNAS_SWITCH)
+const UPSERT_PATCH_PANEL = montarUpsert('patch_panels', COLUNAS_PATCH_PANEL)
+const UPSERT_SWITCH_PORTA = montarUpsert('switch_portas', COLUNAS_SWITCH_PORTA)
+const UPSERT_PATCH_PANEL_PORTA = montarUpsert(
+  'patch_panel_portas',
+  COLUNAS_PATCH_PANEL_PORTA
+)
+const UPSERT_PONTO = montarUpsert('pontos_rede', COLUNAS_PONTO)
+
+function valoresPorta(porta, equipamentoId, usuarioId, falhaIds) {
+  const falhaId =
+    porta.falhaId && falhaIds.has(porta.falhaId) ? porta.falhaId : null
+  return {
+    id: uuid(porta.id, 'Porta com identificador inválido'),
+    usuario_id: usuarioId,
+    equipamento_id: equipamentoId,
+    numero: inteiro(porta.numero, 0),
+    tipo: porta.sfp ? 'uplink' : 'normal',
+    nome: texto(porta.nome),
+    estado: umDe(porta.estado, ESTADOS_PORTA, 'ativa'),
+    dispositivo_tipo: umDe(
+      texto(porta.dispositivoConectado?.tipo),
+      TIPOS_DISPOSITIVO,
+      ''
+    ),
+    dispositivo_nome: texto(porta.dispositivoConectado?.nome),
+    dispositivo_mac: texto(porta.dispositivoConectado?.mac),
+    dispositivo_ip: texto(porta.dispositivoConectado?.ip),
+    ponto_rede_identificacao: texto(porta.pontoRede?.identificacao),
+    ponto_rede_local: texto(porta.pontoRede?.local),
+    categoria_cabo: texto(porta.categoriaCabo),
+    comprimento_m: texto(porta.comprimentoM),
+    velocidade: umDe(porta.velocidade, VELOCIDADES, 'auto'),
+    poe: umDe(porta.poe, MODOS_POE, 'desligado'),
+    vlan_nativa: texto(porta.vlanNativa),
+    vlans_permitidas: texto(porta.vlansPermitidas),
+    uplink_ativo: booleano(porta.uplink?.ativo),
+    uplink_destino: texto(porta.uplink?.destino),
+    ultimo_teste: umDe(porta.ultimoTeste, RESULTADOS_TESTE, 'SEM_TESTE'),
+    data_ultimo_teste: instanteOuNull(porta.dataUltimoTeste),
+    falha_id: falhaId,
+    observacao: texto(porta.observacao),
+    historico: JSON.stringify(lista(porta.historico)),
+    criado_em: instanteOuNull(porta.criadoEm) || new Date(),
+  }
+}
+
+export async function salvarSalas(usuarioId, salas) {
+  const listaSalas = lista(salas)
+
+  const salasIds = []
+  const racks = []
+  const switches = []
+  const patchPanels = []
+  const switchPortas = []
+  const patchPanelPortas = []
+  const pontos = []
+  const falhas = []
+  const equipamentos = []
+
+  for (const sala of listaSalas) {
+    const salaId = uuid(sala.id, 'Sala com identificador inválido')
+    salasIds.push(salaId)
+
+    for (const falha of lista(sala.falhas)) {
+      falhas.push({ salaId, falha })
+    }
+    for (const equipamento of lista(sala.equipamentos)) {
+      equipamentos.push({ salaId, equipamento })
+    }
+    for (const ponto of lista(sala.pontos)) {
+      pontos.push({ salaId, ponto })
+    }
+    for (const rack of lista(sala.racks)) {
+      const rackId = uuid(rack.id, 'Rack com identificador inválido')
+      racks.push({ salaId, rack, rackId })
+      for (const equipamento of lista(rack.equipamentos)) {
+        const equipamentoId = uuid(
+          equipamento.id,
+          'Equipamento com identificador inválido'
+        )
+        if (equipamento.tipo === 'switch') {
+          switches.push({ rackId, equipamento, equipamentoId })
+          for (const porta of lista(equipamento.portas)) {
+            switchPortas.push({ equipamentoId, porta })
+          }
+        } else {
+          patchPanels.push({ rackId, equipamento, equipamentoId })
+          for (const porta of lista(equipamento.portas)) {
+            patchPanelPortas.push({ equipamentoId, porta })
+          }
+        }
+      }
+    }
+  }
+
+  const salaIdsSet = new Set(salasIds)
+  const rackIdsSet = new Set(racks.map((item) => item.rackId))
+  const switchIdsSet = new Set(switches.map((item) => item.equipamentoId))
+  const patchPanelIdsSet = new Set(
+    patchPanels.map((item) => item.equipamentoId)
+  )
+  const switchPortaIdsSet = new Set(
+    switchPortas.map((item) => uuid(item.porta.id, 'Porta com identificador inválido'))
+  )
+  const patchPanelPortaIdsSet = new Set(
+    patchPanelPortas.map((item) =>
+      uuid(item.porta.id, 'Porta com identificador inválido')
+    )
+  )
+  const falhaIdsSet = new Set(
+    falhas.map((item) => uuid(item.falha.id, 'Falha com identificador inválido'))
+  )
+  const equipamentoSalaIdsSet = new Set(
+    equipamentos.map((item) =>
+      uuid(item.equipamento.id, 'Equipamento com identificador inválido')
+    )
+  )
+  const pontoIdsSet = new Set(
+    pontos.map((item) => uuid(item.ponto.id, 'Ponto com identificador inválido'))
+  )
+
+  // Integridade das referências dentro do próprio payload.
+  for (const item of racks) {
+    if (!salaIdsSet.has(item.salaId)) throw erroHttp(400, 'Rack sem sala válida')
+  }
+  for (const item of switches) {
+    if (!rackIdsSet.has(item.rackId)) throw erroHttp(400, 'Switch sem rack válido')
+  }
+  for (const item of patchPanels) {
+    if (!rackIdsSet.has(item.rackId)) {
+      throw erroHttp(400, 'Patch panel sem rack válido')
+    }
+  }
+  for (const item of falhas) {
+    if (!salaIdsSet.has(item.salaId)) throw erroHttp(400, 'Falha sem sala válida')
+  }
+  for (const item of equipamentos) {
+    if (!salaIdsSet.has(item.salaId)) {
+      throw erroHttp(400, 'Equipamento sem sala válida')
+    }
+  }
+  for (const item of pontos) {
+    if (!salaIdsSet.has(item.salaId)) throw erroHttp(400, 'Ponto sem sala válida')
+    if (
+      item.ponto.patchPanelId &&
+      !patchPanelIdsSet.has(item.ponto.patchPanelId)
+    ) {
+      throw erroHttp(400, 'Ponto com patch panel inválido')
+    }
+    if (item.ponto.switchId && !switchIdsSet.has(item.ponto.switchId)) {
+      throw erroHttp(400, 'Ponto com switch inválido')
+    }
+    if (
+      item.ponto.portaPatchPanelId &&
+      !patchPanelPortaIdsSet.has(item.ponto.portaPatchPanelId)
+    ) {
+      throw erroHttp(400, 'Ponto com porta de patch panel inválida')
+    }
+    if (
+      item.ponto.portaSwitchId &&
+      !switchPortaIdsSet.has(item.ponto.portaSwitchId)
+    ) {
+      throw erroHttp(400, 'Ponto com porta de switch inválida')
+    }
+  }
+
+  await comTransacao(async (cliente) => {
+    await garantirSemColisao(cliente, 'salas', salasIds, usuarioId)
+    await garantirSemColisao(
+      cliente,
+      'racks',
+      [...rackIdsSet],
+      usuarioId
+    )
+    await garantirSemColisao(
+      cliente,
+      'switches',
+      [...switchIdsSet],
+      usuarioId
+    )
+    await garantirSemColisao(
+      cliente,
+      'patch_panels',
+      [...patchPanelIdsSet],
+      usuarioId
+    )
+    await garantirSemColisao(
+      cliente,
+      'switch_portas',
+      [...switchPortaIdsSet],
+      usuarioId
+    )
+    await garantirSemColisao(
+      cliente,
+      'patch_panel_portas',
+      [...patchPanelPortaIdsSet],
+      usuarioId
+    )
+    await garantirSemColisao(
+      cliente,
+      'pontos_rede',
+      [...pontoIdsSet],
+      usuarioId
+    )
+    await garantirSemColisao(cliente, 'falhas', [...falhaIdsSet], usuarioId)
+    await garantirSemColisao(
+      cliente,
+      'equipamentos_sala',
+      [...equipamentoSalaIdsSet],
+      usuarioId
+    )
+
+    // 1. Salas
+    for (const sala of listaSalas) {
+      const salaId = uuid(sala.id, 'Sala com identificador inválido')
+      const criadoEm = instanteOuNull(sala.criadoEm) || new Date()
+      await executarUpsert(cliente, UPSERT_SALA, [
+        salaId,
+        usuarioId,
+        texto(sala.nome) || 'Sala sem nome',
+        texto(sala.codigo) || texto(sala.nome) || 'SALA',
+        umDe(sala.tipo, TIPOS_SALA, TIPOS_SALA[0]),
+        umDe(sala.cor, CORES_SALA, CORES_SALA[0]),
+        umDe(sala.icone, ICONES_SALA, ICONES_SALA[0]),
+        texto(sala.responsavel),
+        texto(sala.predio),
+        texto(sala.andar),
+        texto(sala.descricaoLocalizacao),
+        Math.max(0, inteiro(sala.quantidadeMaquinas, 0)),
+        texto(sala.tiposMaquinas),
+        texto(sala.observacoes),
+        criadoEm,
+      ])
+    }
+
+    // 2. Falhas (as portas referenciam falha_id)
+    for (const { salaId, falha } of falhas) {
+      await executarUpsert(cliente, UPSERT_FALHA, [
+        uuid(falha.id, 'Falha com identificador inválido'),
+        usuarioId,
+        salaId,
+        texto(falha.alvo) || 'Sem alvo',
+        texto(falha.descricao) || 'Sem descrição',
+        dataOuNull(falha.dataIdentificacao) || hojeISO(),
+        umDe(falha.gravidade, GRAVIDADES, 'baixa'),
+        umDe(falha.status, STATUS_FALHA, 'aberta'),
+        JSON.stringify(lista(falha.historicoManutencao)),
+        instanteOuNull(falha.criadoEm) || new Date(),
+      ])
+    }
+
+    // 3. Equipamentos associados à sala
+    for (const { salaId, equipamento } of equipamentos) {
+      await executarUpsert(cliente, UPSERT_EQUIPAMENTO_SALA, [
+        uuid(equipamento.id, 'Equipamento com identificador inválido'),
+        usuarioId,
+        salaId,
+        umDe(equipamento.tipo, TIPOS_EQUIPAMENTO_SALA, 'Outro'),
+        texto(equipamento.nome) || 'Equipamento sem nome',
+        texto(equipamento.fabricante),
+        texto(equipamento.modelo),
+        texto(equipamento.numeroSerie),
+        texto(equipamento.ip),
+        texto(equipamento.mac),
+        texto(equipamento.vlan),
+        dataOuNull(equipamento.dataAquisicao),
+        dataOuNull(equipamento.garantia),
+        texto(equipamento.observacao ?? equipamento.observacoes),
+        instanteOuNull(equipamento.criadoEm) || new Date(),
+      ])
+    }
+
+    // 4. Racks
+    for (const { salaId, rack, rackId } of racks) {
+      await executarUpsert(cliente, UPSERT_RACK, [
+        rackId,
+        usuarioId,
+        salaId,
+        texto(rack.nome) || 'Rack sem nome',
+        Math.max(1, inteiro(rack.alturaU, 12)),
+        texto(rack.localizacao),
+        texto(rack.observacoes),
+        instanteOuNull(rack.criadoEm) || new Date(),
+      ])
+    }
+
+    // 5. Switches e suas portas
+    for (const { rackId, equipamento, equipamentoId } of switches) {
+      await executarUpsert(cliente, UPSERT_SWITCH, [
+        equipamentoId,
+        usuarioId,
+        rackId,
+        texto(equipamento.nome) || 'Switch sem nome',
+        texto(equipamento.fabricante),
+        texto(equipamento.modelo),
+        Math.max(1, inteiro(equipamento.quantidadePortas, 24)),
+        Math.min(4, Math.max(0, inteiro(equipamento.quantidadeUplink, 0))),
+        Math.max(1, inteiro(equipamento.posicaoU, 1)),
+        texto(equipamento.ipGerencia),
+        texto(equipamento.observacoes),
+        texto(equipamento.fabricante),
+        texto(equipamento.numeroSerie),
+        texto(equipamento.mac),
+        dataOuNull(equipamento.dataAquisicao),
+        dataOuNull(equipamento.garantia),
+        instanteOuNull(equipamento.criadoEm) || new Date(),
+      ])
+    }
+    for (const { equipamentoId, porta } of switchPortas) {
+      const valores = valoresPorta(porta, equipamentoId, usuarioId, falhaIdsSet)
+      if (valores.numero <= 0) throw erroHttp(400, 'Porta com número inválido')
+      await executarUpsert(cliente, UPSERT_SWITCH_PORTA, [
+        valores.id,
+        valores.usuario_id,
+        valores.equipamento_id,
+        valores.numero,
+        valores.tipo,
+        valores.nome,
+        valores.estado,
+        valores.dispositivo_tipo,
+        valores.dispositivo_nome,
+        valores.dispositivo_mac,
+        valores.dispositivo_ip,
+        valores.ponto_rede_identificacao,
+        valores.ponto_rede_local,
+        valores.categoria_cabo,
+        valores.comprimento_m,
+        valores.velocidade,
+        valores.poe,
+        valores.vlan_nativa,
+        valores.vlans_permitidas,
+        valores.uplink_ativo,
+        valores.uplink_destino,
+        valores.ultimo_teste,
+        valores.data_ultimo_teste,
+        valores.falha_id,
+        valores.observacao,
+        valores.historico,
+        valores.criado_em,
+      ])
+    }
+
+    // 6. Patch panels e suas portas (todos os switch_portas já existem)
+    for (const { rackId, equipamento, equipamentoId } of patchPanels) {
+      await executarUpsert(cliente, UPSERT_PATCH_PANEL, [
+        equipamentoId,
+        usuarioId,
+        rackId,
+        texto(equipamento.nome) || 'Patch panel sem nome',
+        texto(equipamento.modelo),
+        Math.max(1, inteiro(equipamento.quantidadePortas, 24)),
+        texto(equipamento.categoriaCaboPadrao),
+        Math.max(1, inteiro(equipamento.posicaoU, 1)),
+        texto(equipamento.observacoes),
+        texto(equipamento.fabricante),
+        texto(equipamento.numeroSerie),
+        texto(equipamento.mac),
+        dataOuNull(equipamento.dataAquisicao),
+        dataOuNull(equipamento.garantia),
+        instanteOuNull(equipamento.criadoEm) || new Date(),
+      ])
+    }
+    for (const { equipamentoId, porta } of patchPanelPortas) {
+      const valores = valoresPorta(porta, equipamentoId, usuarioId, falhaIdsSet)
+      if (valores.numero <= 0) throw erroHttp(400, 'Porta com número inválido')
+      const lado = porta.lado === 'verso' ? 'verso' : 'frente'
+      let switchPortaId = null
+      if (lado === 'frente' && porta.vinculo?.portaId) {
+        const alvo = texto(porta.vinculo.portaId)
+        if (switchPortaIdsSet.has(alvo)) switchPortaId = alvo
+      }
+      await executarUpsert(cliente, UPSERT_PATCH_PANEL_PORTA, [
+        valores.id,
+        valores.usuario_id,
+        valores.equipamento_id,
+        valores.numero,
+        lado,
+        valores.nome,
+        valores.estado,
+        valores.dispositivo_tipo,
+        valores.dispositivo_nome,
+        valores.dispositivo_mac,
+        valores.dispositivo_ip,
+        valores.ponto_rede_identificacao,
+        valores.ponto_rede_local,
+        switchPortaId,
+        valores.categoria_cabo,
+        valores.comprimento_m,
+        valores.velocidade,
+        valores.poe,
+        valores.vlan_nativa,
+        valores.vlans_permitidas,
+        valores.ultimo_teste,
+        valores.data_ultimo_teste,
+        valores.falha_id,
+        valores.observacao,
+        valores.historico,
+        valores.criado_em,
+      ])
+    }
+
+    // 7. Pontos de rede
+    for (const { salaId, ponto } of pontos) {
+      const patchPanelPortaId =
+        ponto.portaPatchPanelId &&
+        patchPanelPortaIdsSet.has(texto(ponto.portaPatchPanelId))
+          ? texto(ponto.portaPatchPanelId)
+          : null
+      const switchPortaId =
+        ponto.portaSwitchId && switchPortaIdsSet.has(texto(ponto.portaSwitchId))
+          ? texto(ponto.portaSwitchId)
+          : null
+      await executarUpsert(cliente, UPSERT_PONTO, [
+        uuid(ponto.id, 'Ponto com identificador inválido'),
+        usuarioId,
+        salaId,
+        texto(ponto.identificacao) || 'Ponto sem identificação',
+        texto(ponto.observacoes),
+        texto(ponto.categoriaCabo),
+        patchPanelPortaId,
+        switchPortaId,
+        instanteOuNull(ponto.criadoEm) || new Date(),
+      ])
+    }
+
+    // 8. Exclusões (primeiro filhos, depois pais)
+    await excluirAusentes(cliente, 'pontos_rede', [...pontoIdsSet], usuarioId)
+    await excluirAusentes(
+      cliente,
+      'patch_panel_portas',
+      [...patchPanelPortaIdsSet],
+      usuarioId
+    )
+    await excluirAusentes(
+      cliente,
+      'switch_portas',
+      [...switchPortaIdsSet],
+      usuarioId
+    )
+    await excluirAusentes(
+      cliente,
+      'patch_panels',
+      [...patchPanelIdsSet],
+      usuarioId
+    )
+    await excluirAusentes(cliente, 'switches', [...switchIdsSet], usuarioId)
+    await excluirAusentes(cliente, 'racks', [...rackIdsSet], usuarioId)
+    await excluirAusentes(cliente, 'falhas', [...falhaIdsSet], usuarioId)
+    await excluirAusentes(
+      cliente,
+      'equipamentos_sala',
+      [...equipamentoSalaIdsSet],
+      usuarioId
+    )
+    await excluirAusentes(cliente, 'salas', [...salaIdsSet], usuarioId)
+  })
+
+  return { ok: true, gravados: listaSalas.length, excluidos: 0 }
+}
+
+export async function limparSalas(usuarioId) {
+  const resultado = await sql('DELETE FROM salas WHERE usuario_id = $1', [usuarioId])
+  return { ok: true, excluidos: resultado.rowCount ?? 0 }
+}
+
+// ---------------------------------------------------------------------------
+// Testes de certificação
+// ---------------------------------------------------------------------------
+
+const COLUNAS_TESTE = [
+  'id',
+  'usuario_id',
+  'ponto_rede_id',
+  'sala_id',
+  'ponto_identificacao',
+  'sala_nome',
+  'categoria_cabo',
+  'resultado',
+  'testado_em',
+  'tecnico',
+  'norma',
+  'comprimento_m',
+  'mapa_fios',
+  'atenuacao',
+  '"next"',
+  'perda_retorno',
+  'motivo_falha',
+  'observacoes',
+  'criado_em',
+]
+const UPSERT_TESTE = montarUpsert('testes_certificacao', COLUNAS_TESTE)
+
+export async function carregarTestes(usuarioId, username) {
+  const resultado = await sql(
+    'SELECT * FROM testes_certificacao WHERE usuario_id = $1 ORDER BY testado_em DESC, id',
+    [usuarioId]
+  )
+  return linhas(resultado).map((linha) => ({
+    id: linha.id,
+    pontoId: linha.ponto_rede_id,
+    usuario: username,
+    dataHora: paraISO(linha.testado_em),
+    tecnico: linha.tecnico,
+    norma: linha.norma,
+    resultado: linha.resultado,
+    medicoes: {
+      comprimentoM: linha.comprimento_m,
+      mapaFios: linha.mapa_fios,
+      atenuacao: linha.atenuacao,
+      next: linha.next,
+      perdaRetorno: linha.perda_retorno,
+    },
+    motivoFalha: linha.motivo_falha,
+    observacoes: linha.observacoes,
+    snapshot: {
+      pontoIdentificacao: linha.ponto_identificacao,
+      salaId: linha.sala_id,
+      salaNome: linha.sala_nome,
+      categoriaCabo: linha.categoria_cabo,
+    },
+  }))
+}
+
+export async function salvarTestes(usuarioId, testes) {
+  const listaTestes = lista(testes)
+  const ids = listaTestes.map((teste) =>
+    uuid(teste.id, 'Teste com identificador inválido')
+  )
+  const idsSet = new Set(ids)
+
+  await comTransacao(async (cliente) => {
+    await garantirSemColisao(
+      cliente,
+      'testes_certificacao',
+      [...idsSet],
+      usuarioId
+    )
+
+    const pontos = new Set(
+      linhas(
+        await cliente.query('SELECT id FROM pontos_rede WHERE usuario_id = $1', [
+          usuarioId,
+        ])
+      ).map((linha) => linha.id)
+    )
+    const salas = new Set(
+      linhas(
+        await cliente.query('SELECT id FROM salas WHERE usuario_id = $1', [
+          usuarioId,
+        ])
+      ).map((linha) => linha.id)
+    )
+
+    for (const teste of listaTestes) {
+      const pontoId =
+        teste.pontoId && pontos.has(texto(teste.pontoId))
+          ? texto(teste.pontoId)
+          : null
+      const salaId =
+        teste.snapshot?.salaId && salas.has(texto(teste.snapshot.salaId))
+          ? texto(teste.snapshot.salaId)
+          : null
+      await executarUpsert(cliente, UPSERT_TESTE, [
+        uuid(teste.id, 'Teste com identificador inválido'),
+        usuarioId,
+        pontoId,
+        salaId,
+        texto(teste.snapshot?.pontoIdentificacao) || 'Ponto removido',
+        texto(teste.snapshot?.salaNome),
+        texto(teste.snapshot?.categoriaCabo),
+        teste.resultado === 'FAIL' ? 'FAIL' : 'PASS',
+        instanteOuNull(teste.dataHora) || new Date(),
+        texto(teste.tecnico),
+        texto(teste.norma),
+        texto(teste.medicoes?.comprimentoM),
+        umDe(teste.medicoes?.mapaFios, MAPAS_FIOS, ''),
+        texto(teste.medicoes?.atenuacao),
+        texto(teste.medicoes?.next),
+        texto(teste.medicoes?.perdaRetorno),
+        texto(teste.motivoFalha),
+        texto(teste.observacoes),
+        instanteOuNull(teste.criadoEm) || new Date(),
+      ])
+    }
+
+    await excluirAusentes(cliente, 'testes_certificacao', [...idsSet], usuarioId)
+  })
+
+  return { ok: true, gravados: listaTestes.length, excluidos: 0 }
+}
+
+export async function limparTestes(usuarioId) {
+  const resultado = await sql(
+    'DELETE FROM testes_certificacao WHERE usuario_id = $1',
+    [usuarioId]
+  )
+  return { ok: true, excluidos: resultado.rowCount ?? 0 }
+}
+
+// ---------------------------------------------------------------------------
+// Modelos de etiqueta
+// ---------------------------------------------------------------------------
+
+const COLUNAS_MODELO = [
+  'id',
+  'usuario_id',
+  'nome',
+  'largura_mm',
+  'altura_mm',
+  'configuracao',
+  'criado_em',
+]
+const UPSERT_MODELO = montarUpsert('modelos_etiqueta', COLUNAS_MODELO)
+
+export async function carregarModelos(usuarioId, username) {
+  const resultado = await sql(
+    'SELECT * FROM modelos_etiqueta WHERE usuario_id = $1 ORDER BY nome, id',
+    [usuarioId]
+  )
+  return linhas(resultado).map((linha) => ({
+    id: linha.id,
+    usuario: username,
+    nome: linha.nome,
+    largura: Number(linha.largura_mm),
+    altura: Number(linha.altura_mm),
+    configuracao: jsonValor(linha.configuracao, {}),
+  }))
+}
+
+export async function salvarModelos(usuarioId, modelos) {
+  const listaModelos = lista(modelos)
+  const ids = listaModelos.map((modelo) =>
+    uuid(modelo.id, 'Modelo com identificador inválido')
+  )
+  const idsSet = new Set(ids)
+
+  await comTransacao(async (cliente) => {
+    await garantirSemColisao(cliente, 'modelos_etiqueta', [...idsSet], usuarioId)
+    for (const modelo of listaModelos) {
+      const largura = Number(modelo.largura)
+      const altura = Number(modelo.altura)
+      await executarUpsert(cliente, UPSERT_MODELO, [
+        uuid(modelo.id, 'Modelo com identificador inválido'),
+        usuarioId,
+        texto(modelo.nome) || 'Modelo sem nome',
+        Number.isFinite(largura) && largura > 0 ? largura : 25,
+        Number.isFinite(altura) && altura > 0 ? altura : 9,
+        JSON.stringify(objeto(modelo.configuracao)),
+        instanteOuNull(modelo.criadoEm) || new Date(),
+      ])
+    }
+    await excluirAusentes(cliente, 'modelos_etiqueta', [...idsSet], usuarioId)
+  })
+
+  return { ok: true, gravados: listaModelos.length, excluidos: 0 }
+}
+
+export async function limparModelos(usuarioId) {
+  const resultado = await sql(
+    'DELETE FROM modelos_etiqueta WHERE usuario_id = $1',
+    [usuarioId]
+  )
+  return { ok: true, excluidos: resultado.rowCount ?? 0 }
+}
+
+// ---------------------------------------------------------------------------
+// Configurações
+// ---------------------------------------------------------------------------
+
+export async function carregarConfig(usuarioId, username) {
+  const linha = primeiraLinha(
+    await sql('SELECT * FROM configuracoes WHERE usuario_id = $1', [usuarioId])
+  )
+  const preferencias = objeto(jsonValor(linha?.preferencias, {}))
+  return {
+    ...preferencias,
+    prefixoPadrao: linha?.prefixo_etiqueta || 'CO-P',
+    usuario: username,
+  }
+}
+
+export async function salvarConfig(usuarioId, config) {
+  const { prefixoPadrao, usuario, ...preferencias } = objeto(config)
+  await sql(
+    `INSERT INTO configuracoes (usuario_id, prefixo_etiqueta, preferencias)
+     VALUES ($1, $2, $3::jsonb)
+     ON CONFLICT (usuario_id) DO UPDATE
+       SET prefixo_etiqueta = EXCLUDED.prefixo_etiqueta,
+           preferencias = EXCLUDED.preferencias`,
+    [
+      usuarioId,
+      texto(prefixoPadrao) || 'CO-P',
+      JSON.stringify(preferencias),
+    ]
+  )
+  return { ok: true, gravados: 1, excluidos: 0 }
+}
+
+export async function resetarConfig(usuarioId) {
+  await sql(
+    `INSERT INTO configuracoes (usuario_id, prefixo_etiqueta, preferencias)
+     VALUES ($1, 'CO-P', '{}'::jsonb)
+     ON CONFLICT (usuario_id) DO UPDATE
+       SET prefixo_etiqueta = 'CO-P', preferencias = '{}'::jsonb`,
+    [usuarioId]
+  )
+  return { ok: true, excluidos: 0 }
+}

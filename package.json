@@ -6,9 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "node ./node_modules/vite/bin/vite.js build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "node server/index.js",
+    "db:migrate": "node server/migrate.js",
+    "db:status": "node server/migrate.js --status"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "pg": "^8.23.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
