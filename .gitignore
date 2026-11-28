@@ -1,2 +1,6 @@
 # Credenciais locais — nunca versionar
 .env
+
+# Artefatos gerados e dependências — nunca versionar
+dist/
+node_modules/
