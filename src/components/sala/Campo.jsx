@@ -81,6 +81,7 @@ export function CampoSelect({
   aoAlterar,
   opcoes,
   className,
+  desabilitado = false,
 }) {
   const props = baseProps({ chave, obrigatorio, erro })
   return (
@@ -95,6 +96,7 @@ export function CampoSelect({
         {...props}
         className={`campo-input${erro ? ' invalido' : ''}`}
         value={valor}
+        disabled={desabilitado}
         onChange={(event) => aoAlterar(event.target.value)}
       >
         {opcoes.map((opcao) => {

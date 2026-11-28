@@ -34,7 +34,7 @@ import {
 } from '../../utils/salas'
 import { listarTestes, salvarTestes } from '../../utils/testes'
 import { listarModelos, salvarModelos, obterConfig, salvarConfig } from '../../utils/etiquetas'
-import { chaveDeUsuario } from '../../utils/sessao'
+import { agendarLimpeza } from '../../utils/neon-store'
 
 export default function SecaoDados({
   salas,
@@ -136,16 +136,8 @@ export default function SecaoDados({
   }
 
   function apagarTudo() {
-    const chaves = [
-      'nexredes_salas',
-      'nexredes_testes',
-      'nexredes_modelos_etiqueta',
-      'nexredes_config',
-    ]
-    for (const base of chaves) {
-      const chave = chaveDeUsuario(base)
-      if (chave) localStorage.removeItem(chave)
-    }
+    // Exclusão real no Neon, restrita ao dono da sessão (validada no servidor).
+    agendarLimpeza(['salas', 'testes', 'etiquetas', 'config'])
     setConfirmarApagar(false)
     setNomeDigitado('')
     onDadosAlterados?.()

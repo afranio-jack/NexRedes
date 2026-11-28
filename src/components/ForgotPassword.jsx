@@ -37,8 +37,8 @@ export default function ForgotPassword({ onBackToLogin }) {
     <form className="card" onSubmit={handleSubmit} noValidate>
       <h1>Esqueci minha senha</h1>
       <p className="subtitle">
-        Informe o e-mail da sua conta e enviaremos um link para você criar uma
-        nova senha
+        Prévia da recuperação de senha — o envio de e-mail ainda não está
+        ligado nesta versão.
       </p>
 
       <div className="field">
@@ -55,13 +55,16 @@ export default function ForgotPassword({ onBackToLogin }) {
       </div>
 
       <button type="submit" className="btn-primary">
-        Enviar link de redefinição
+        Ver o que falta para ativar
       </button>
 
       {sent && (
         <p className="info">
-          Se esse e-mail estiver cadastrado, você receberá um link para
-          redefinir a senha.
+          Nenhum e-mail é enviado nesta versão. Para ligar a recuperação, o
+          back-end precisa de: endpoint <code>POST /api/auth/forgot-password</code>,
+          token de uso único com validade de 30 minutos e um serviço de envio
+          de e-mail (SMTP ou provedor transacional) configurado por variável de
+          ambiente.
         </p>
       )}
 

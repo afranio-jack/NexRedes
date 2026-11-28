@@ -6,6 +6,7 @@ export default function Login({ notice, onSuccess, onGoToSignup, onGoToForgot })
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState({})
+  const [enviando, setEnviando] = useState(false)
 
   function handleUsernameChange(e) {
     setUsername(e.target.value)
@@ -17,14 +18,13 @@ export default function Login({ notice, onSuccess, onGoToSignup, onGoToForgot })
     setErrors((prev) => ({ ...prev, password: undefined, form: undefined }))
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
     const id = username.trim()
     const errs = {}
 
     if (!id) errs.username = 'Informe seu nome de usuário.'
-    else if (!USERNAME_REGEX.test(id))
-      errs.username = 'Nome de usuário em formato inválido.'
+    else if (!USERNAME_REGEX.test(id)) errs.form = 'Usuário ou senha incorretos'
     if (!password) errs.password = 'Informe a senha.'
 
     if (Object.keys(errs).length > 0) {
@@ -32,12 +32,15 @@ export default function Login({ notice, onSuccess, onGoToSignup, onGoToForgot })
       return
     }
 
-    const user = findUser(id, password)
-    if (!user) {
-      setErrors({ form: 'Nome de usuário ou senha incorretos.' })
-      return
+    setEnviando(true)
+    try {
+      const user = await findUser(id, password)
+      onSuccess(user)
+    } catch (erro) {
+      setErrors({ form: erro.message || 'Usuário ou senha incorretos' })
+    } finally {
+      setEnviando(false)
     }
-    onSuccess(user)
   }
 
   return (
@@ -76,8 +79,8 @@ export default function Login({ notice, onSuccess, onGoToSignup, onGoToForgot })
         {errors.password && <span className="error">{errors.password}</span>}
       </div>
 
-      <button type="submit" className="btn-primary">
-        Entrar
+      <button type="submit" className="btn-primary" disabled={enviando}>
+        {enviando ? 'Entrando…' : 'Entrar'}
       </button>
 
       <p className="forgot-text">

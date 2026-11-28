@@ -40,7 +40,7 @@ export default function SecaoGeral({ config, onSalvar }) {
   function aoEscolherLogo(evento) {
     const arquivo = evento.target.files?.[0]
     if (!arquivo) return
-    // Os dados vivem no localStorage: imagens grandes não cabem
+    // Imagens grandes deixam o payload pesado; 400 KB é um limite seguro.
     if (arquivo.size > 400 * 1024) {
       setErroLogo('Imagem muito grande — envie um arquivo de até 400 KB.')
       evento.target.value = ''

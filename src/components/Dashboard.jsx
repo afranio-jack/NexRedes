@@ -33,6 +33,7 @@ import {
 import { analisarRota, navegar } from '../utils/rotas'
 import { obterConfig, salvarConfig } from '../utils/etiquetas'
 import { listarTestes } from '../utils/testes'
+import { sincronizarComNeon } from '../utils/neon-store'
 
 const NAV_ITEMS = [
   { id: 'projetos', label: 'Salas', Icon: HomeIcon },
@@ -76,8 +77,15 @@ export default function Dashboard({ user, onLogout, onUsuarioAlterado }) {
     function aoNavegar() {
       setRota(analisarRota() || { vista: 'projetos' })
     }
+    function aoErroDePersistencia(evento) {
+      setToast(`Falha ao salvar no Neon: ${evento.detail}`)
+    }
     window.addEventListener('popstate', aoNavegar)
-    return () => window.removeEventListener('popstate', aoNavegar)
+    window.addEventListener('nexredes:erro-persistencia', aoErroDePersistencia)
+    return () => {
+      window.removeEventListener('popstate', aoNavegar)
+      window.removeEventListener('nexredes:erro-persistencia', aoErroDePersistencia)
+    }
   }, [])
 
   const vista = rota.vista
@@ -174,7 +182,7 @@ export default function Dashboard({ user, onLogout, onUsuarioAlterado }) {
       setDestaqueId(nova.id)
       window.setTimeout(() => setDestaqueId(null), 2500)
     }
-    setSalas(listarSalas())
+    recarregar()
     setModal(null)
   }
 
@@ -186,7 +194,13 @@ export default function Dashboard({ user, onLogout, onUsuarioAlterado }) {
     setSalaParaExcluir(null)
   }
 
-  function recarregar() {
+  async function recarregar() {
+    try {
+      // Aguarda as gravações pendentes e relê do Neon antes de atualizar a tela.
+      await sincronizarComNeon()
+    } catch (erro) {
+      setToast(`Falha ao consultar o Neon: ${erro.message}`)
+    }
     setSalas(listarSalas())
     setConfig(obterConfig())
     setTestes(listarTestes())

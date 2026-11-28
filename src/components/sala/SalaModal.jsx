@@ -16,7 +16,6 @@ import ListaFalhas from './ListaFalhas'
 import ConfirmDialog from './ConfirmDialog'
 import { CORES_SALA, ICONES_SALA, TIPOS_SALA } from './opcoes'
 import { gerarCodigoSalas } from '../../utils/salas'
-import { IPV4_REGEX } from '../../utils/validation'
 import { hojeISO } from '../../utils/datas'
 
 // Estado inicial do formulário: vazio na criação, preenchido na edição
@@ -97,25 +96,9 @@ function validarFormulario(form, salasExistentes, idAtual) {
     erros.quantidadeMaquinas =
       'Informe um número inteiro maior ou igual a 0.'
 
-  const identificacoes = new Set()
-  form.pontosRede.forEach((ponto, index) => {
-    const chave = `pontosRede.${index}.identificacao`
-    const ident = (ponto.identificacao || '').trim()
-    const normalizada = ident.toLowerCase()
-    if (!ident) erros[chave] = 'Informe a identificação do ponto.'
-    else if (identificacoes.has(normalizada))
-      erros[chave] = 'Identificação repetida nesta sala.'
-    else identificacoes.add(normalizada)
-  })
-
-  form.equipamentos.forEach((equipamento, index) => {
-    if (!(equipamento.nome || '').trim())
-      erros[`equipamentos.${index}.nome`] = 'Informe o nome do equipamento.'
-    const ip = (equipamento.ip || '').trim()
-    if (ip && !IPV4_REGEX.test(ip))
-      erros[`equipamentos.${index}.ip`] =
-        'Informe um IPv4 válido (ex.: 192.168.10.24).'
-  })
+  // As seções "Pontos de rede" e "Equipamentos associados" são somente
+  // leitura: refletem o que existe em Redes e Racks, então não entram na
+  // validação do formulário da sala.
 
   const hoje = hojeISO()
   form.falhas.forEach((falha, index) => {
@@ -505,6 +488,7 @@ export default function SalaModal({
               aoAlterar={(lista) => atualizarLista('pontosRede', lista)}
               erros={erros}
               aoLimparErro={limparErro}
+              somenteLeitura
             />
           </section>
 
@@ -518,6 +502,7 @@ export default function SalaModal({
               aoAlterar={(lista) => atualizarLista('equipamentos', lista)}
               erros={erros}
               aoLimparErro={limparErro}
+              somenteLeitura
             />
           </section>
 

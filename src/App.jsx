@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Signup from './components/Signup'
 import Login from './components/Login'
 import ForgotPassword from './components/ForgotPassword'
@@ -7,7 +7,8 @@ import Logo from './components/Logo'
 import NaoEncontrada from './components/NaoEncontrada'
 import Dashboard from './components/Dashboard'
 import { rotaConhecida } from './utils/rotas'
-import { iniciarSessao, encerrarSessao } from './utils/sessao'
+import { iniciarSessao } from './utils/sessao'
+import { encerrarSessaoRemota, restaurarSessao } from './utils/storage'
 
 export default function App() {
   const [rotaInexistente, setRotaInexistente] = useState(
@@ -16,11 +17,48 @@ export default function App() {
   const [view, setView] = useState('login')
   const [loggedUser, setLoggedUser] = useState(null)
   const [notice, setNotice] = useState('')
+  const [restaurando, setRestaurando] = useState(true)
 
-  function handleLogout() {
-    // Encerra a sessão: a camada de dados volta a bloquear leituras e gravações
-    // e o próximo login só enxerga as chaves do próprio usuário
-    encerrarSessao()
+  useEffect(() => {
+    let ativo = true
+    // O cookie httpOnly sobrevive a F5: validamos a sessão no servidor e
+    // hidratamos o cache antes de mostrar qualquer tela de dados.
+    restaurarSessao()
+      .then((user) => {
+        if (!ativo) return
+        setLoggedUser(user)
+        setView('dashboard')
+      })
+      .catch(() => {
+        if (!ativo) return
+        setLoggedUser(null)
+        setView('login')
+      })
+      .finally(() => {
+        if (ativo) setRestaurando(false)
+      })
+    return () => {
+      ativo = false
+    }
+  }, [])
+
+  // A API avisa quando o cookie expirou ou foi revogado em outra aba. Nesse
+  // caso a interface volta para "Entrar" sem esperar o próximo clique.
+  useEffect(() => {
+    function aoExpirarSessao() {
+      setLoggedUser(null)
+      setNotice('Sua sessão expirou. Entre novamente.')
+      setView('login')
+    }
+    window.addEventListener('nexredes:sessao-expirada', aoExpirarSessao)
+    return () =>
+      window.removeEventListener('nexredes:sessao-expirada', aoExpirarSessao)
+  }, [])
+
+  async function handleLogout() {
+    // Revoga o token no servidor e limpa o cache: outro usuário não enxerga
+    // os dados deste ao entrar na mesma aba.
+    await encerrarSessaoRemota()
     setLoggedUser(null)
     setNotice('')
     setView('login')
@@ -41,6 +79,19 @@ export default function App() {
         </header>
         <div className="app-inner">
           <NaoEncontrada onVoltar={voltarDaRotaInexistente} />
+        </div>
+      </div>
+    )
+  }
+
+  if (restaurando) {
+    return (
+      <div className="app">
+        <header className="app-header">
+          <Logo />
+        </header>
+        <div className="app-inner">
+          <p className="subtitle">Carregando seus dados do Neon…</p>
         </div>
       </div>
     )

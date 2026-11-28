@@ -6,7 +6,7 @@ import { UserCircleIcon, TrashIcon, LogoutIcon } from '../icons'
 import { CampoInput } from '../sala/Campo'
 import ConfirmDialog from '../sala/ConfirmDialog'
 import { CartaoSecao, RodapeSecao } from './UI'
-import { atualizarUsuario, findUser } from '../../utils/storage'
+import { atualizarUsuario } from '../../utils/storage'
 import { obterConfig } from '../../utils/etiquetas'
 
 export default function SecaoConta({
@@ -21,6 +21,7 @@ export default function SecaoConta({
   const [nome, setNome] = useState(user.name || '')
   const [foto, setFoto] = useState(config.conta.foto || '')
   const [erroFoto, setErroFoto] = useState('')
+  const [erroConta, setErroConta] = useState('')
   const [senha, setSenha] = useState({ atual: '', nova: '', confirmar: '' })
   const [erroSenha, setErroSenha] = useState('')
   const [confirmarSair, setConfirmarSair] = useState(false)
@@ -28,7 +29,7 @@ export default function SecaoConta({
   function aoEscolherFoto(evento) {
     const arquivo = evento.target.files?.[0]
     if (!arquivo) return
-    // Os dados vivem no localStorage: imagens grandes não cabem
+    // Imagens grandes deixam o payload pesado; 400 KB é um limite seguro.
     if (arquivo.size > 400 * 1024) {
       setErroFoto('Imagem muito grande — envie um arquivo de até 400 KB.')
       evento.target.value = ''
@@ -43,36 +44,50 @@ export default function SecaoConta({
     leitor.readAsDataURL(arquivo)
   }
 
-  function salvarConta() {
+  async function salvarConta() {
+    setErroConta('')
     if (foto !== (config.conta.foto || '')) {
       onSalvar({ conta: { foto } })
     }
     const nomeLimpo = nome.trim()
     if (nomeLimpo !== user.name) {
-      const atualizado = atualizarUsuario(user.username, { name: nomeLimpo })
-      if (atualizado) onUsuarioAlterado?.(atualizado)
+      try {
+        const atualizado = await atualizarUsuario(user.username, {
+          nome: nomeLimpo,
+        })
+        if (atualizado) onUsuarioAlterado?.(atualizado)
+      } catch (erro) {
+        setErroConta(erro.message || 'Não foi possível atualizar a conta.')
+        return
+      }
     }
     onMostrarToast?.('Conta atualizada com sucesso')
   }
 
-  function alterarSenha() {
+  async function alterarSenha() {
     setErroSenha('')
-    const atual = findUser(user.username, senha.atual)
-    if (!atual) {
-      setErroSenha('A senha atual está incorreta.')
+    if (!senha.atual) {
+      setErroSenha('Informe a senha atual.')
       return
     }
-    if (!senha.nova || senha.nova.length < 4) {
-      setErroSenha('A nova senha precisa ter ao menos 4 caracteres.')
+    if (!senha.nova || senha.nova.length < 8) {
+      setErroSenha('A nova senha precisa ter ao menos 8 caracteres.')
       return
     }
     if (senha.nova !== senha.confirmar) {
       setErroSenha('A confirmação não confere com a nova senha.')
       return
     }
-    atualizarUsuario(user.username, { password: senha.nova })
-    setSenha({ atual: '', nova: '', confirmar: '' })
-    onMostrarToast?.('Senha alterada com sucesso')
+    try {
+      await atualizarUsuario(user.username, {
+        senhaAtual: senha.atual,
+        novaSenha: senha.nova,
+      })
+      setSenha({ atual: '', nova: '', confirmar: '' })
+      onMostrarToast?.('Senha alterada com sucesso')
+    } catch (erro) {
+      setErroSenha(erro.message || 'Não foi possível alterar a senha.')
+    }
   }
 
   return (
@@ -140,6 +155,7 @@ export default function SecaoConta({
             />
           </div>
         </div>
+        {erroConta && <p className="campo-erro">{erroConta}</p>}
         <RodapeSecao onSalvar={salvarConta} />
       </CartaoSecao>
 
