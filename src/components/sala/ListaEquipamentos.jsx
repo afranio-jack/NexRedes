@@ -10,6 +10,7 @@ export default function ListaEquipamentos({
   aoLimparErro,
   erros,
   prefixo = 'equipamentos',
+  somenteLeitura = false,
 }) {
   function adicionar() {
     aoAlterar([
@@ -40,16 +41,25 @@ export default function ListaEquipamentos({
   return (
     <div className="lista-dinamica">
       <div className="lista-topo">
-        <button type="button" className="btn-adicionar" onClick={adicionar}>
-          <PlusIcon size={16} />
-          Adicionar equipamento
-        </button>
+        {!somenteLeitura && (
+          <button type="button" className="btn-adicionar" onClick={adicionar}>
+            <PlusIcon size={16} />
+            Adicionar equipamento
+          </button>
+        )}
         <span className="lista-contador" aria-live="polite">
           {itens.length} {itens.length === 1 ? 'equipamento' : 'equipamentos'}
         </span>
       </div>
 
-      {itens.length === 0 && (
+      {somenteLeitura && (
+        <p className="lista-vazia">
+          Somente leitura — os equipamentos são cadastrados na aba Racks, com
+          portas e vínculos.
+        </p>
+      )}
+
+      {itens.length === 0 && !somenteLeitura && (
         <p className="lista-vazia">Nenhum equipamento associado.</p>
       )}
 
@@ -60,14 +70,16 @@ export default function ListaEquipamentos({
               <ServerIcon size={16} />
               Equipamento {index + 1}
             </span>
-            <button
-              type="button"
-              className="btn-remover"
-              onClick={() => removerItem(index)}
-              aria-label={`Remover equipamento ${index + 1}`}
-            >
-              <TrashIcon size={16} />
-            </button>
+            {!somenteLeitura && (
+              <button
+                type="button"
+                className="btn-remover"
+                onClick={() => removerItem(index)}
+                aria-label={`Remover equipamento ${index + 1}`}
+              >
+                <TrashIcon size={16} />
+              </button>
+            )}
           </div>
           <div className="lista-item-grade">
             <CampoSelect
@@ -75,6 +87,7 @@ export default function ListaEquipamentos({
               label="Tipo"
               valor={item.tipo}
               opcoes={TIPOS_EQUIPAMENTO}
+              desabilitado={somenteLeitura}
               aoAlterar={(valor) => atualizarItem(index, 'tipo', valor)}
             />
             <CampoInput
@@ -84,6 +97,7 @@ export default function ListaEquipamentos({
               placeholder="ex.: Switch central"
               erro={erros[`${prefixo}.${index}.nome`]}
               valor={item.nome}
+              readOnly={somenteLeitura}
               aoAlterar={(valor) => atualizarItem(index, 'nome', valor)}
             />
             <CampoInput
@@ -91,6 +105,7 @@ export default function ListaEquipamentos({
               label="Modelo"
               placeholder="ex.: Cisco 2960-X"
               valor={item.modelo}
+              readOnly={somenteLeitura}
               aoAlterar={(valor) => atualizarItem(index, 'modelo', valor)}
             />
             <CampoInput
@@ -99,6 +114,7 @@ export default function ListaEquipamentos({
               placeholder="ex.: 192.168.10.24"
               erro={erros[`${prefixo}.${index}.ip`]}
               valor={item.ip}
+              readOnly={somenteLeitura}
               aoAlterar={(valor) => atualizarItem(index, 'ip', valor)}
             />
             <CampoInput
@@ -106,6 +122,7 @@ export default function ListaEquipamentos({
               label="VLAN"
               placeholder="ex.: 10"
               valor={item.vlan}
+              readOnly={somenteLeitura}
               aoAlterar={(valor) => atualizarItem(index, 'vlan', valor)}
             />
             <CampoInput
@@ -113,6 +130,7 @@ export default function ListaEquipamentos({
               label="Observação"
               className="campo-linha-toda"
               valor={item.observacao}
+              readOnly={somenteLeitura}
               aoAlterar={(valor) => atualizarItem(index, 'observacao', valor)}
             />
           </div>

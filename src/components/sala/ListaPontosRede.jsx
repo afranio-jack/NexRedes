@@ -10,6 +10,7 @@ export default function ListaPontosRede({
   aoLimparErro,
   erros,
   prefixo = 'pontosRede',
+  somenteLeitura = false,
 }) {
   function adicionar() {
     aoAlterar([
@@ -39,17 +40,26 @@ export default function ListaPontosRede({
   return (
     <div className="lista-dinamica">
       <div className="lista-topo">
-        <button type="button" className="btn-adicionar" onClick={adicionar}>
-          <PlusIcon size={16} />
-          Adicionar ponto de rede
-        </button>
+        {!somenteLeitura && (
+          <button type="button" className="btn-adicionar" onClick={adicionar}>
+            <PlusIcon size={16} />
+            Adicionar ponto de rede
+          </button>
+        )}
         <span className="lista-contador" aria-live="polite">
           {itens.length}{' '}
           {itens.length === 1 ? 'ponto de rede' : 'pontos de rede'}
         </span>
       </div>
 
-      {itens.length === 0 && (
+      {somenteLeitura && (
+        <p className="lista-vazia">
+          Somente leitura — os pontos de rede são gerenciados na aba Redes,
+          com patch panel, switch e categoria do cabo.
+        </p>
+      )}
+
+      {itens.length === 0 && !somenteLeitura && (
         <p className="lista-vazia">Nenhum ponto de rede adicionado.</p>
       )}
 
@@ -60,14 +70,16 @@ export default function ListaPontosRede({
               <NetworkIcon size={16} />
               Ponto {index + 1}
             </span>
-            <button
-              type="button"
-              className="btn-remover"
-              onClick={() => removerItem(index)}
-              aria-label={`Remover ponto ${index + 1}`}
-            >
-              <TrashIcon size={16} />
-            </button>
+            {!somenteLeitura && (
+              <button
+                type="button"
+                className="btn-remover"
+                onClick={() => removerItem(index)}
+                aria-label={`Remover ponto ${index + 1}`}
+              >
+                <TrashIcon size={16} />
+              </button>
+            )}
           </div>
           <div className="lista-item-grade">
             <CampoInput
@@ -77,6 +89,7 @@ export default function ListaPontosRede({
               placeholder="ex.: PR-01-03"
               erro={erros[`${prefixo}.${index}.identificacao`]}
               valor={item.identificacao}
+              readOnly={somenteLeitura}
               aoAlterar={(valor) =>
                 atualizarItem(index, 'identificacao', valor)
               }
@@ -87,6 +100,7 @@ export default function ListaPontosRede({
               placeholder="ex.: PP-A / porta 12"
               erro={erros[`${prefixo}.${index}.patchPanelPorta`]}
               valor={item.patchPanelPorta}
+              readOnly={somenteLeitura}
               aoAlterar={(valor) =>
                 atualizarItem(index, 'patchPanelPorta', valor)
               }
@@ -97,6 +111,7 @@ export default function ListaPontosRede({
               placeholder="ex.: SW-01 / porta 24"
               erro={erros[`${prefixo}.${index}.portaSwitch`]}
               valor={item.portaSwitch}
+              readOnly={somenteLeitura}
               aoAlterar={(valor) => atualizarItem(index, 'portaSwitch', valor)}
             />
             <CampoSelect
@@ -104,6 +119,7 @@ export default function ListaPontosRede({
               label="Categoria do cabo"
               valor={item.categoriaCabo}
               opcoes={CATEGORIAS_CABO}
+              desabilitado={somenteLeitura}
               aoAlterar={(valor) =>
                 atualizarItem(index, 'categoriaCabo', valor)
               }
@@ -113,6 +129,7 @@ export default function ListaPontosRede({
               label="Observação"
               className="campo-linha-toda"
               valor={item.observacao}
+              readOnly={somenteLeitura}
               aoAlterar={(valor) => atualizarItem(index, 'observacao', valor)}
             />
           </div>

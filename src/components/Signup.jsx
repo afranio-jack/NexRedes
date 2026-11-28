@@ -13,6 +13,7 @@ const initialForm = {
 export default function Signup({ onCreated, onGoToLogin }) {
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState({})
+  const [enviando, setEnviando] = useState(false)
 
   function handleChange(e) {
     const { name, value } = e.target
@@ -20,7 +21,7 @@ export default function Signup({ onCreated, onGoToLogin }) {
     setErrors((prev) => ({ ...prev, [name]: undefined }))
   }
 
-  function validate() {
+  async function validate() {
     const errs = {}
     const username = form.username.trim()
     const email = form.email.trim()
@@ -29,37 +30,54 @@ export default function Signup({ onCreated, onGoToLogin }) {
     if (!username) errs.username = 'Informe um nome de usuário.'
     else if (!USERNAME_REGEX.test(username))
       errs.username =
-        'Use 3 a 20 caracteres: letras, números ou underline (_), sem espaços.'
+        'Use 3 a 30 caracteres: letras, números, ponto (.) ou underline (_), sem espaços.'
     if (!email) errs.email = 'Informe seu e-mail.'
     else if (!EMAIL_REGEX.test(email)) errs.email = 'E-mail em formato inválido.'
     if (!form.password) errs.password = 'Informe a senha.'
+    else if (form.password.length < 8)
+      errs.password = 'A senha precisa ter ao menos 8 caracteres.'
     if (!form.confirmPassword) errs.confirmPassword = 'Confirme a senha.'
     else if (form.password !== form.confirmPassword)
       errs.confirmPassword = 'As senhas não coincidem.'
 
-    const conflict = userExists(
-      errs.username ? null : username,
-      errs.email ? null : email,
-    )
-    if (conflict === 'username')
-      errs.username = 'Este nome de usuário já está em uso.'
-    if (conflict === 'email') errs.email = 'Este e-mail já está cadastrado.'
+    // A checagem de disponibilidade é só uma ajuda na interface; a garantia
+    // final é do servidor (índices únicos em minúsculas).
+    if (!errs.username && !errs.email) {
+      const conflict = await userExists(username, email)
+      if (conflict === 'username') errs.username = 'Nome de usuário já em uso'
+      if (conflict === 'email') errs.email = 'E-mail já cadastrado'
+    }
 
     return errs
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault()
-    const errs = validate()
-    setErrors(errs)
-    if (Object.keys(errs).length > 0) return
-    createUser({
-      name: form.name.trim(),
-      username: form.username.trim(),
-      email: form.email.trim(),
-      password: form.password,
-    })
-    onCreated()
+    setEnviando(true)
+    try {
+      const errs = await validate()
+      setErrors(errs)
+      if (Object.keys(errs).length > 0) return
+      await createUser({
+        name: form.name.trim(),
+        username: form.username.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        confirmPassword: form.confirmPassword,
+      })
+      onCreated()
+    } catch (erro) {
+      const mensagem = erro.message || 'Não foi possível criar a conta.'
+      if (mensagem === 'Nome de usuário já em uso') {
+        setErrors({ username: mensagem })
+      } else if (mensagem === 'E-mail já cadastrado') {
+        setErrors({ email: mensagem })
+      } else {
+        setErrors({ form: mensagem })
+      }
+    } finally {
+      setEnviando(false)
+    }
   }
 
   return (
