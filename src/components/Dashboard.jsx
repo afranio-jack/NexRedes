@@ -78,7 +78,13 @@ export default function Dashboard({ user, onLogout, onUsuarioAlterado }) {
       setRota(analisarRota() || { vista: 'projetos' })
     }
     function aoErroDePersistencia(evento) {
-      setToast(`Falha ao salvar no Neon: ${evento.detail}`)
+      const mensagem = String(evento.detail || 'Erro ao salvar')
+      if (/destino já ocupado/i.test(mensagem)) {
+        setToast('Este destino acabou de ser ocupado. Recarregando…')
+        recarregar()
+        return
+      }
+      setToast(`Falha ao salvar no Neon: ${mensagem}`)
     }
     window.addEventListener('popstate', aoNavegar)
     window.addEventListener('nexredes:erro-persistencia', aoErroDePersistencia)
@@ -228,6 +234,12 @@ export default function Dashboard({ user, onLogout, onUsuarioAlterado }) {
 
   function abrirPonto(pontoId) {
     navegar(`/redes/pontos/${encodeURIComponent(pontoId)}`)
+  }
+
+  // Botão "Criar um ponto de rede" do seletor da porta: abre Redes > Pontos
+  // com o formulário de criação já aberto.
+  function criarPonto() {
+    navegar('/redes/pontos/novo')
   }
 
   // Botão "Gerar etiqueta" das páginas de switch/patch panel: abre a sub-aba
@@ -450,6 +462,7 @@ export default function Dashboard({ user, onLogout, onUsuarioAlterado }) {
             onEditar={() => setModal({ sala: salaAberta })}
             onDadosAlterados={recarregar}
             onVerPonto={abrirPonto}
+            onCriarPonto={criarPonto}
             onGerarEtiquetas={(equipamento) =>
               gerarEtiquetasDeEquipamento(salaAberta, equipamento)
             }

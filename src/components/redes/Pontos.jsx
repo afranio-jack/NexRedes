@@ -7,7 +7,7 @@
 // mesmo. Cada linha mostra a cadeia: Sala → Rack → Patch panel/porta →
 // Porta do switch → Categoria do cabo.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   SearchIcon,
   PlusIcon,
@@ -84,6 +84,7 @@ export default function Pontos({
   onTestesAlterados,
   onAbrirPainel,
   onGerarEtiquetasLote,
+  abrirNovo = false,
 }) {
   const [busca, setBusca] = useState('')
   const [salaFiltro, setSalaFiltro] = useState('todos')
@@ -103,6 +104,14 @@ export default function Pontos({
   const [pontoParaExcluir, setPontoParaExcluir] = useState(null)
   const [excluirEmLote, setExcluirEmLote] = useState(false)
   const [lote, setLote] = useState(null) // null | 'status' | 'mover'
+  const abriuNovoRef = useRef(false)
+
+  // Vindo do seletor de ponto de uma porta: abre o modal de criação uma vez.
+  useEffect(() => {
+    if (!abrirNovo || abriuNovoRef.current) return
+    abriuNovoRef.current = true
+    setModal({ ponto: null })
+  }, [abrirNovo])
 
   const todos = useMemo(() => {
     return listarTodosPontos(salas).map((ponto) => {

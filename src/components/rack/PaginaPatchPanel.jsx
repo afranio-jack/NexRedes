@@ -55,6 +55,7 @@ export default function PaginaPatchPanel({
   portaDestaqueId,
   onDestaqueConsumido,
   onVerPonto,
+  onCriarPonto,
   onGerarEtiquetas,
 }) {
   const [filtro, setFiltro] = useState('todas')
@@ -569,6 +570,7 @@ export default function PaginaPatchPanel({
           onVoltarSala={onVoltarSala}
           onVoltarRack={onVoltarRack}
           onVerPonto={onVerPonto}
+          onCriarPonto={onCriarPonto}
         />
       )}
     </div>

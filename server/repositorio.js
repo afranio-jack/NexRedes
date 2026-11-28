@@ -6,6 +6,7 @@
 // front na leitura e desmonta na gravação. Todas as consultas são
 // parametrizadas e sempre filtram por usuario_id (vindo da sessão).
 
+import { randomUUID } from 'node:crypto'
 import { sql, linhas, primeiraLinha, comTransacao } from './db.js'
 
 // ---------------------------------------------------------------------------
@@ -24,6 +25,12 @@ const UUID_REGEX =
 function texto(valor, padrao = '') {
   if (valor === null || valor === undefined) return padrao
   return String(valor).trim()
+}
+
+// Colunas opcionais do slot SFP guardam null quando o módulo não está presente.
+function nuloSeVazio(valor) {
+  const limpo = texto(valor)
+  return limpo ? limpo : null
 }
 
 function inteiro(valor, padrao = 0) {
@@ -215,11 +222,14 @@ function portaDeLinha(linha, ladoPadrao = null) {
       ip: linha.dispositivo_ip,
     },
     pontoRede: {
-      pontoId: null,
+      // A coluna ponto_id é a fonte da verdade. O texto antigo permanece
+      // apenas como complemento (identificação/local) na leitura.
+      pontoId: linha.ponto_id || null,
       identificacao: linha.ponto_rede_identificacao || '',
       local: linha.ponto_rede_local || '',
     },
     vinculo: null,
+    conexaoSwitch: null,
     categoriaCabo: linha.categoria_cabo,
     comprimentoM: linha.comprimento_m,
     velocidade: linha.velocidade,
@@ -280,6 +290,8 @@ export async function carregarSalas(usuarioId, username) {
     resultadoPontos,
     resultadoFalhas,
     resultadoEquipamentos,
+    resultadoConexoes,
+    resultadoVinculosPatch,
   ] = await Promise.all([
     sql('SELECT * FROM salas WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM racks WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
@@ -290,6 +302,8 @@ export async function carregarSalas(usuarioId, username) {
     sql('SELECT * FROM pontos_rede WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM falhas WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM equipamentos_sala WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
+    sql('SELECT * FROM conexoes_switch WHERE usuario_id = $1', [usuarioId]),
+    sql('SELECT * FROM vinculos_patch WHERE usuario_id = $1', [usuarioId]),
   ])
 
   const salasPorId = new Map()
@@ -403,6 +417,53 @@ export async function carregarSalas(usuarioId, username) {
     }
   }
 
+  // Vínculos do patch panel: a tabela vinculos_patch é a fonte da verdade.
+  // A coluna antiga switch_porta_id continua sendo gravada para compatibilidade.
+  for (const linha of linhas(resultadoVinculosPatch)) {
+    const frente = portaPatchPanelPorId.get(linha.porta_patch_id)
+    const portaSwitch = portaSwitchPorId.get(linha.porta_switch_id)
+    const patchPanel = frente
+      ? patchPanelPorId.get(patchPanelIdPorPorta.get(frente.id))
+      : null
+    const switchEquipamento = portaSwitch
+      ? switchPorId.get(switchIdPorPorta.get(portaSwitch.id))
+      : null
+    if (!frente || !portaSwitch || !patchPanel || !switchEquipamento) continue
+    frente.vinculo = {
+      equipamentoId: switchEquipamento.id,
+      portaId: portaSwitch.id,
+      lado: null,
+    }
+    portaSwitch.vinculo = {
+      equipamentoId: patchPanel.id,
+      portaId: frente.id,
+      lado: 'frente',
+    }
+  }
+
+  // Conexões entre slots SFP: um registro aparece nos dois lados.
+  for (const linha of linhas(resultadoConexoes)) {
+    const portaA = portaSwitchPorId.get(linha.porta_a_id)
+    const portaB = portaSwitchPorId.get(linha.porta_b_id)
+    const switchA = portaA ? switchPorId.get(switchIdPorPorta.get(portaA.id)) : null
+    const switchB = portaB ? switchPorId.get(switchIdPorPorta.get(portaB.id)) : null
+    if (!portaA || !portaB || !switchA || !switchB) continue
+    portaA.conexaoSwitch = {
+      id: linha.id,
+      portaId: portaB.id,
+      equipamentoId: switchB.id,
+      nomeSwitch: switchB.nome,
+      numeroSlot: portaB.numero,
+    }
+    portaB.conexaoSwitch = {
+      id: linha.id,
+      portaId: portaA.id,
+      equipamentoId: switchA.id,
+      nomeSwitch: switchA.nome,
+      numeroSlot: portaA.numero,
+    }
+  }
+
   // Pontos: o vínculo com o verso e com a porta do switch é armazenado no
   // próprio ponto; as marcas `pontoRede` das portas são derivadas dele.
   for (const linha of linhas(resultadoPontos)) {
@@ -423,6 +484,7 @@ export async function carregarSalas(usuarioId, username) {
     const ponto = {
       id: linha.id,
       identificacao: linha.identificacao,
+      local: linha.local || '',
       salaId: linha.sala_id,
       patchPanelId: patchPanel?.id ?? null,
       portaPatchPanelId: verso?.id ?? null,
@@ -435,8 +497,10 @@ export async function carregarSalas(usuarioId, username) {
       criadoEm: paraISO(linha.criado_em),
     }
     sala.pontos.push(ponto)
-    if (verso) verso.pontoRede.pontoId = ponto.id
-    if (portaSwitch) portaSwitch.pontoRede.pontoId = ponto.id
+    if (verso && !verso.pontoRede.pontoId) verso.pontoRede.pontoId = ponto.id
+    if (portaSwitch && !portaSwitch.pontoRede.pontoId) {
+      portaSwitch.pontoRede.pontoId = ponto.id
+    }
     sala.pontosRede.push({
       id: ponto.id,
       identificacao: ponto.identificacao,
@@ -632,6 +696,7 @@ const COLUNAS_SWITCH_PORTA = [
   'dispositivo_ip',
   'ponto_rede_identificacao',
   'ponto_rede_local',
+  'ponto_id',
   'categoria_cabo',
   'comprimento_m',
   'velocidade',
@@ -667,6 +732,7 @@ const COLUNAS_PATCH_PANEL_PORTA = [
   'dispositivo_ip',
   'ponto_rede_identificacao',
   'ponto_rede_local',
+  'ponto_id',
   'switch_porta_id',
   'categoria_cabo',
   'comprimento_m',
@@ -686,6 +752,7 @@ const COLUNAS_PONTO = [
   'usuario_id',
   'sala_id',
   'identificacao',
+  'local',
   'observacoes',
   'categoria_cabo',
   'patch_panel_porta_id',
@@ -712,7 +779,8 @@ function valoresPorta(
   usuarioId,
   falhaIds,
   tipoEquipamento = 'switch',
-  slots = 0
+  slots = 0,
+  pontoIdsSet = new Set()
 ) {
   const falhaId =
     porta.falhaId && falhaIds.has(porta.falhaId) ? porta.falhaId : null
@@ -768,6 +836,12 @@ function valoresPorta(
     dispositivo_ip: texto(porta.dispositivoConectado?.ip),
     ponto_rede_identificacao: texto(porta.pontoRede?.identificacao),
     ponto_rede_local: texto(porta.pontoRede?.local),
+    // Um ponto liga a uma porta só. A unicidade é garantida pelo índice
+    // parcial do banco; aqui apenas ignoramos ids que não pertencem ao payload.
+    ponto_id:
+      !sfp && pontoIdsSet.has(texto(porta.pontoRede?.pontoId))
+        ? texto(porta.pontoRede.pontoId)
+        : null,
     categoria_cabo: texto(porta.categoriaCabo),
     comprimento_m: texto(porta.comprimentoM),
     velocidade: umDe(porta.velocidade, VELOCIDADES, 'auto'),
@@ -1118,7 +1192,8 @@ export async function salvarSalas(usuarioId, salas) {
         usuarioId,
         falhaIdsSet,
         'switch',
-        quantidades.get(equipamentoId).slots
+        quantidades.get(equipamentoId).slots,
+        pontoIdsSet
       )
       if (valores.numero <= 0) throw erroHttp(400, 'Porta com número inválido')
       await executarUpsert(cliente, UPSERT_SWITCH_PORTA, [
@@ -1135,6 +1210,7 @@ export async function salvarSalas(usuarioId, salas) {
         valores.dispositivo_ip,
         valores.ponto_rede_identificacao,
         valores.ponto_rede_local,
+        valores.ponto_id,
         valores.categoria_cabo,
         valores.comprimento_m,
         valores.velocidade,
@@ -1185,7 +1261,8 @@ export async function salvarSalas(usuarioId, salas) {
         usuarioId,
         falhaIdsSet,
         'patch_panel',
-        0
+        0,
+        pontoIdsSet
       )
       if (valores.numero <= 0) throw erroHttp(400, 'Porta com número inválido')
       const lado = porta.lado === 'verso' ? 'verso' : 'frente'
@@ -1208,6 +1285,7 @@ export async function salvarSalas(usuarioId, salas) {
         valores.dispositivo_ip,
         valores.ponto_rede_identificacao,
         valores.ponto_rede_local,
+        valores.ponto_id,
         switchPortaId,
         valores.categoria_cabo,
         valores.comprimento_m,
@@ -1240,6 +1318,7 @@ export async function salvarSalas(usuarioId, salas) {
         usuarioId,
         salaId,
         texto(ponto.identificacao) || 'Ponto sem identificação',
+        texto(ponto.local),
         texto(ponto.observacoes),
         texto(ponto.categoriaCabo),
         patchPanelPortaId,
@@ -1248,7 +1327,107 @@ export async function salvarSalas(usuarioId, salas) {
       ])
     }
 
-    // 8. Exclusões (primeiro filhos, depois pais)
+    // 8. Slots SFP — um registro por slot, sempre na mesma transação do
+    // equipamento. O identificador é estável por (porta_id, usuario_id).
+    const UPSERT_SFP_SLOT = `INSERT INTO sfp_slots
+      (id, usuario_id, porta_id, padrao, estado, modulo_tipo, velocidade, conector, alcance)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      ON CONFLICT (porta_id, usuario_id) DO UPDATE SET
+        padrao = EXCLUDED.padrao,
+        estado = EXCLUDED.estado,
+        modulo_tipo = EXCLUDED.modulo_tipo,
+        velocidade = EXCLUDED.velocidade,
+        conector = EXCLUDED.conector,
+        alcance = EXCLUDED.alcance,
+        atualizado_em = now()`
+    const idsSlots = []
+    for (const { equipamentoId, porta } of switchPortas) {
+      if (!porta.sfp) continue
+      const valores = valoresPorta(
+        porta,
+        equipamentoId,
+        usuarioId,
+        falhaIdsSet,
+        'switch',
+        quantidades.get(equipamentoId).slots,
+        pontoIdsSet
+      )
+      const idSlot = uuid(valores.id)
+      idsSlots.push(valores.id)
+      await cliente.query(UPSERT_SFP_SLOT, [
+        idSlot,
+        usuarioId,
+        valores.id,
+        valores.padrao_slot,
+        valores.modulo_estado,
+        nuloSeVazio(valores.modulo_tipo),
+        nuloSeVazio(valores.modulo_velocidade),
+        nuloSeVazio(valores.modulo_conector),
+        nuloSeVazio(valores.modulo_alcance),
+      ])
+    }
+    await cliente.query(
+      `DELETE FROM sfp_slots WHERE usuario_id = $1
+       AND NOT (porta_id = ANY($2::uuid[]))`,
+      [usuarioId, idsSlots]
+    )
+
+    // 9. Conexões SFP — um registro por par, orientado sempre da menor para a
+    // maior porta (evita duplicidade quando os dois lados são percorridos).
+    const conexoesPorChave = new Map()
+    for (const { porta } of switchPortas) {
+      const destino = porta.conexaoSwitch
+      if (!porta.sfp || !destino?.portaId) continue
+      const origemId = texto(porta.id).toLowerCase()
+      const alvoId = texto(destino.portaId).toLowerCase()
+      if (!switchPortaIdsSet.has(alvoId) || origemId === alvoId) continue
+      const [portaA, portaB] = [origemId, alvoId].sort()
+      conexoesPorChave.set(`${portaA}|${portaB}`, { portaA, portaB })
+    }
+    const conexoes = [...conexoesPorChave.values()]
+    await excluirAusentes(cliente, 'conexoes_switch', [], usuarioId)
+    const UPSERT_CONEXAO = `INSERT INTO conexoes_switch (id, usuario_id, porta_a_id, porta_b_id)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (porta_a_id) DO UPDATE SET
+        porta_b_id = EXCLUDED.porta_b_id,
+        criado_em = now()`
+    for (const conexao of conexoes) {
+      await cliente.query(UPSERT_CONEXAO, [
+        uuid(randomUUID()),
+        usuarioId,
+        conexao.portaA,
+        conexao.portaB,
+      ])
+    }
+
+    // 10. Vínculos do patch panel (frente → porta RJ45 do switch).
+    const idsVinculos = []
+    const UPSERT_VINCULO_PATCH = `INSERT INTO vinculos_patch
+      (id, usuario_id, porta_patch_id, porta_switch_id)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (porta_patch_id, usuario_id) DO UPDATE SET
+        porta_switch_id = EXCLUDED.porta_switch_id,
+        criado_em = now()`
+    for (const { porta } of patchPanelPortas) {
+      if (porta.lado !== 'frente' || !porta.vinculo?.portaId) continue
+      const portaPatchId = texto(porta.id).toLowerCase()
+      const portaSwitchId = texto(porta.vinculo.portaId).toLowerCase()
+      if (!switchPortaIdsSet.has(portaSwitchId)) continue
+      idsVinculos.push(portaPatchId)
+      await cliente.query(UPSERT_VINCULO_PATCH, [
+        uuid(randomUUID()),
+        usuarioId,
+        portaPatchId,
+        portaSwitchId,
+      ])
+    }
+    await cliente.query(
+      `DELETE FROM vinculos_patch WHERE usuario_id = $1
+       AND NOT (porta_patch_id = ANY($2::uuid[]))`,
+      [usuarioId, idsVinculos]
+    )
+
+    // 11. Exclusões (primeiro filhos, depois pais)
     await excluirAusentes(cliente, 'pontos_rede', [...pontoIdsSet], usuarioId)
     await excluirAusentes(
       cliente,

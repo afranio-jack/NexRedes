@@ -33,6 +33,7 @@ export default function SalaDetalhe({
   onEditar,
   onDadosAlterados,
   onVerPonto,
+  onCriarPonto,
   onGerarEtiquetas,
 }) {
   const [aba, setAba] = useState('visao_geral')
@@ -158,6 +159,7 @@ export default function SalaDetalhe({
             portaDestaqueId={portaDestaqueId}
             onDestaqueConsumido={() => setPortaDestaqueId(null)}
             onVerPonto={onVerPonto}
+            onCriarPonto={onCriarPonto}
             onGerarEtiquetas={onGerarEtiquetas}
           />
         ) : (
@@ -174,6 +176,7 @@ export default function SalaDetalhe({
             portaDestaqueId={portaDestaqueId}
             onDestaqueConsumido={() => setPortaDestaqueId(null)}
             onVerPonto={onVerPonto}
+            onCriarPonto={onCriarPonto}
             onGerarEtiquetas={onGerarEtiquetas}
           />
         )

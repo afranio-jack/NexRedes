@@ -27,6 +27,7 @@ import {
 import { CampoInput, CampoSelect, CampoTextarea } from '../sala/Campo'
 import ConfirmDialog from '../sala/ConfirmDialog'
 import SeletorVinculo from './SeletorVinculo'
+import SeletorPontoRede from './SeletorPontoRede'
 import {
   ESTADOS_CAMPO,
   TIPOS_DISPOSITIVO,
@@ -717,8 +718,11 @@ function FormIndividual({
   focoSecao,
   onFocoConsumido,
   onDirty,
+  onRascunho,
   onAplicar,
   onCancelar,
+  onCriarPonto,
+  onVerPonto,
   ...rest
 }) {
   const eSwitch = equipamento.tipo === 'switch'
@@ -731,6 +735,7 @@ function FormIndividual({
     nomeDispositivo: porta.dispositivoConectado?.nome || '',
     macDispositivo: porta.dispositivoConectado?.mac || '',
     ipDispositivo: porta.dispositivoConectado?.ip || '',
+    pontoId: porta.pontoRede?.pontoId || null,
     pontoIdentificacao: porta.pontoRede?.identificacao || '',
     pontoLocal: porta.pontoRede?.local || '',
     vinculo: porta.vinculo
@@ -781,8 +786,20 @@ function FormIndividual({
     onDirty?.(true)
   }
 
-  function aoAplicar(event) {
-    event.preventDefault()
+  function aoAlterarPonto(pontoId) {
+    const ponto = (sala.pontos || []).find((item) => item.id === pontoId)
+    setForm((atual) => ({
+      ...atual,
+      pontoId,
+      pontoIdentificacao: ponto?.identificacao || '',
+      pontoLocal: ponto?.local || '',
+    }))
+    setErroSfp('')
+    onDirty?.(true)
+  }
+
+  // Payload usado tanto ao aplicar quanto no rascunho do "Salvar e ir".
+  function montarDados() {
     const modulo = {
       presente: form.moduloPresente === 'sim',
       tipo: form.moduloPresente === 'sim' ? form.moduloTipo : '',
@@ -793,18 +810,7 @@ function FormIndividual({
           : '',
       alcance: form.moduloPresente === 'sim' ? form.moduloAlcance : '',
     }
-    if (porta.sfp) {
-      const erro = validarModuloSfp({
-        sfp: true,
-        padraoSlot: form.padraoSlot,
-        modulo,
-      })
-      if (erro) {
-        setErroSfp(erro)
-        return
-      }
-    }
-    onAplicar({
+    return {
       nome: form.nome,
       estado: form.estado,
       dispositivoConectado: {
@@ -814,6 +820,7 @@ function FormIndividual({
         ip: form.ipDispositivo,
       },
       pontoRede: {
+        pontoId: form.pontoId,
         identificacao: form.pontoIdentificacao,
         local: form.pontoLocal,
       },
@@ -832,7 +839,29 @@ function FormIndividual({
       modulo,
       ultimoTeste: form.ultimoTeste,
       observacao: form.observacao,
-    })
+    }
+  }
+
+  useEffect(() => {
+    onRascunho?.(montarDados())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form])
+
+  function aoAplicar(event) {
+    event.preventDefault()
+    const dados = montarDados()
+    if (porta.sfp) {
+      const erro = validarModuloSfp({
+        sfp: true,
+        padraoSlot: dados.padraoSlot,
+        modulo: dados.modulo,
+      })
+      if (erro) {
+        setErroSfp(erro)
+        return
+      }
+    }
+    onAplicar(dados)
   }
 
   return (
@@ -890,24 +919,18 @@ function FormIndividual({
         </div>
       </Secao>
 
+      {(eSwitch || eVerso) && (
       <Secao titulo="Ponto de rede vinculado">
-        <div className="painel-grid-2">
-          <CampoInput
-            chave={`p-${porta.id}-ponto`}
-            label="Identificação do ponto"
-            placeholder="ex.: PR-03-07"
-            valor={form.pontoIdentificacao}
-            aoAlterar={(valor) => atualizar('pontoIdentificacao', valor)}
-          />
-          <CampoInput
-            chave={`p-${porta.id}-pontol`}
-            label="Local do ponto"
-            placeholder="ex.: Secretaria, parede 2"
-            valor={form.pontoLocal}
-            aoAlterar={(valor) => atualizar('pontoLocal', valor)}
-          />
-        </div>
+        <SeletorPontoRede
+          sala={sala}
+          porta={porta}
+          valor={form.pontoId}
+          aoAlterar={aoAlterarPonto}
+          onCriarPonto={onCriarPonto}
+          onVerPonto={onVerPonto}
+        />
       </Secao>
+      )}
 
       <Secao titulo="Vínculos">
         {(eSwitch || (!eVerso && equipamento.tipo === 'patch_panel')) && (
@@ -1281,11 +1304,13 @@ export default function PainelPorta({
   onVoltarSala,
   onVoltarRack,
   onVerPonto,
+  onCriarPonto,
 }) {
   const painelRef = useRef(null)
+  const rascunhoRef = useRef(null)
   const [exibindo, setExibindo] = useState(portas)
   const [sujo, setSujo] = useState(false)
-  const [confirmar, setConfirmar] = useState(null) // { tipo: 'fechar' | 'passo' | 'liberar', portas? }
+  const [confirmar, setConfirmar] = useState(null) // { tipo: 'fechar' | 'passo' | 'liberar' | 'navegar', portas?, destinoId? }
   const [aba, setAba] = useState('resumo')
   const [focoSecao, setFocoSecao] = useState(null)
   const [versaoForm, setVersaoForm] = useState(0)
@@ -1407,6 +1432,21 @@ export default function PainelPorta({
     return () => window.removeEventListener('keydown', aoTeclar)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [confirmar, sujo])
+
+  // Navegação para Redes > Pontos (criar ou ver): alterações pendentes
+  // precisam ser salvas ou descartadas antes de sair da porta.
+  function navegarParaPontos(destinoId) {
+    if (destinoId) onVerPonto?.(destinoId)
+    else onCriarPonto?.()
+  }
+
+  function pedirNavegacaoParaPontos(destinoId) {
+    if (!sujo) {
+      navegarParaPontos(destinoId)
+      return
+    }
+    setConfirmar({ tipo: 'navegar', destinoId })
+  }
 
   function irParaPasso(direcao) {
     if (indicePasso < 0 || !Array.isArray(passos) || passos.length < 2) return
@@ -1595,7 +1635,7 @@ export default function PainelPorta({
             onAbrirEquipamento={onAbrirEquipamento}
             onVoltarSala={onVoltarSala}
             onVoltarRack={onVoltarRack}
-            onVerPonto={onVerPonto}
+            onVerPonto={(pontoId) => pedirNavegacaoParaPontos(pontoId)}
             onFechar={pedirParaFechar}
           />
         )}
@@ -1622,8 +1662,13 @@ export default function PainelPorta({
             focoSecao={focoSecao}
             onFocoConsumido={() => setFocoSecao(null)}
             onDirty={setSujo}
+            onRascunho={(dados) => {
+              rascunhoRef.current = dados
+            }}
             onAplicar={(dados) => onSalvarIndividual(portaAtiva, dados)}
             onCancelar={pedirParaFechar}
+            onCriarPonto={() => pedirNavegacaoParaPontos(null)}
+            onVerPonto={(pontoId) => pedirNavegacaoParaPontos(pontoId)}
           />
         )}
       </aside>
@@ -1638,6 +1683,32 @@ export default function PainelPorta({
             setConfirmar(null)
             setSujo(false)
             onFechar()
+          }}
+          onCancelar={() => setConfirmar(null)}
+        />
+      )}
+
+      {confirmar?.tipo === 'navegar' && (
+        <ConfirmDialog
+          titulo="Ir para Pontos com alterações?"
+          texto="Há alterações não aplicadas nesta porta. Salve antes de sair ou descarte-as."
+          confirmarLabel="Salvar e ir"
+          cancelarLabel="Cancelar"
+          extraLabel="Descartar e ir"
+          onExtra={() => {
+            const { destinoId } = confirmar
+            setConfirmar(null)
+            setSujo(false)
+            navegarParaPontos(destinoId)
+          }}
+          onConfirmar={() => {
+            const { destinoId } = confirmar
+            if (rascunhoRef.current) {
+              onSalvarIndividual(portaAtiva, rascunhoRef.current)
+            }
+            setConfirmar(null)
+            setSujo(false)
+            navegarParaPontos(destinoId)
           }}
           onCancelar={() => setConfirmar(null)}
         />
