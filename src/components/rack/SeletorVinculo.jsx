@@ -27,7 +27,7 @@ import {
   buscarPortaVinculada,
   descricaoVinculo,
 } from '../../utils/racks'
-import { ROTULO_LADO } from './opcoes'
+import { ROTULO_LADO, rotuloPortaCurto } from './opcoes'
 
 // ---------- Grade visual de portas (reutilizável) ----------
 
@@ -50,10 +50,10 @@ export function GradePortasVinculo({
     [portas, estaLivre]
   )
 
-  function sufixoDaPorta(porta) {
-    if (porta.sfp) return ' (SFP)'
-    if (porta.lado) return ` (${ROTULO_LADO[porta.lado]})`
-    return ''
+  function rotuloDaPorta(porta) {
+    return `${rotuloPortaCurto(porta)}${
+      porta.lado ? ` (${ROTULO_LADO[porta.lado]})` : ''
+    }`
   }
 
   function focarBotao(porta) {
@@ -153,7 +153,7 @@ export function GradePortasVinculo({
         {portas.map((porta) => {
           const livre = estaLivre(porta)
           const selecionada = porta.id === selecaoId
-          const sufixo = sufixoDaPorta(porta)
+          const rotulo = rotuloDaPorta(porta)
           const motivo = livre ? '' : rotuloOcupada(porta)
           return (
             <button
@@ -170,14 +170,14 @@ export function GradePortasVinculo({
               title={
                 livre
                   ? undefined
-                  : `Porta ${porta.numero}${sufixo} — ${motivo}`
+                  : `${rotulo} — ${motivo}`
               }
               aria-label={
                 selecionada
-                  ? `Porta ${porta.numero}${sufixo} (selecionada)`
+                  ? `${rotulo} (selecionada)`
                   : livre
-                    ? `Porta ${porta.numero}${sufixo}`
-                    : `Porta ${porta.numero}${sufixo} — ${motivo}`
+                    ? rotulo
+                    : `${rotulo} — ${motivo}`
               }
               aria-pressed={selecionada}
               tabIndex={porta.id === idTab ? 0 : -1}
@@ -188,7 +188,7 @@ export function GradePortasVinculo({
               onFocus={() => setFocoId(porta.id)}
               onKeyDown={(event) => aoTeclar(event, porta)}
             >
-              {porta.numero}
+              {porta.sfp ? `SFP ${porta.numero}` : porta.numero}
             </button>
           )
         })}
@@ -268,8 +268,11 @@ export default function SeletorVinculo({
     const lista =
       equipamentoAlvo.tipo === 'patch_panel'
         ? portasComuns(equipamentoAlvo)
+        // Slots SFP têm numeração própria e ficam depois das portas RJ45.
         : [...(equipamentoAlvo.portas || [])].sort(
-            (a, b) => a.numero - b.numero
+            (a, b) =>
+              Number(Boolean(a.sfp)) - Number(Boolean(b.sfp)) ||
+              a.numero - b.numero
           )
     return lista
   }, [equipamentoAlvo])

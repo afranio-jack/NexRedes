@@ -9,6 +9,7 @@ import { carregarSalas, salvarSalas } from './salas'
 import { hojeISO, agoraISO } from './datas'
 import { IPV4_REGEX } from './validation'
 import { novoId } from './ids'
+import { QTD_SLOTS_SFP, validarModuloSfp } from './sfp'
 
 function criarIdItem() {
   return novoId()
@@ -44,6 +45,12 @@ function texto(valor) {
   return (valor || '').trim()
 }
 
+// Slots SFP têm numeração própria e devem ser nomeados como slots, nunca
+// como "portas de uplink".
+function rotuloPortaSimples(porta) {
+  return porta?.sfp ? `Slot SFP ${porta.numero}` : `porta ${porta.numero}`
+}
+
 // ---------- Geração e normalização de portas ----------
 
 // Histórico de eventos da porta (registros feitos no app, com data e hora)
@@ -76,7 +83,7 @@ function descricaoVinculoPorId(sala, vinculo) {
   const porta = equipamento && encontrarPorta(equipamento, vinculo.portaId)
   if (!equipamento || !porta) return ''
   const lado = porta.lado ? ` (${porta.lado})` : ''
-  return `${equipamento.nome} / porta ${porta.numero}${lado}`
+  return `${equipamento.nome} / ${rotuloPortaSimples(porta)}${lado}`
 }
 
 function vinculosIguais(a, b) {
@@ -90,7 +97,7 @@ function criarPortaBase(numero, extra = {}) {
     id: criarIdItem('porta'),
     numero,
     lado: null, // 'frente' | 'verso' — usado apenas em patch panels
-    sfp: false, // portas de uplink/SFP do switch
+    sfp: false, // true = slot SFP removível ( nunca "porta de uplink")
     nome: '',
     estado: 'ativa', // ativa | desativada | reservada
     dispositivoConectado: { tipo: '', nome: '', mac: '', ip: '' },
@@ -103,6 +110,10 @@ function criarPortaBase(numero, extra = {}) {
     vlanNativa: '',
     vlansPermitidas: '',
     uplink: { ativo: false, destino: '' },
+    // Slot SFP: padrão do slot + módulo (transceptor) removível. A numeração
+    // dos slots é independente da numeração das portas RJ45.
+    padraoSlot: 'sfp', // sfp (1G) | sfp_plus (10G) | sfp28 (25G)
+    modulo: { presente: false, tipo: '', velocidade: '', conector: '', alcance: '' },
     ultimoTeste: 'SEM_TESTE',
     dataUltimoTeste: null, // ISO com data e hora do último teste registrado
     falhaId: null,
@@ -112,6 +123,15 @@ function criarPortaBase(numero, extra = {}) {
   }
 }
 
+// Quantidade de slots SFP. `quantidadeUplink` é o nome legado do campo.
+export function slotsSfpDoEquipamento(equipamento) {
+  const valor =
+    equipamento?.quantidadeSlotsSfp ?? equipamento?.quantidadeUplink ?? 0
+  return Number(valor) || 0
+}
+
+// Geração síncrona a partir do valor REAL do equipamento recebido — sem
+// constantes, useEffect ou useMemo: chamada na criação, antes de salvar.
 export function gerarPortas(equipamento) {
   const portas = []
   const quantidade = Number(equipamento.quantidadePortas) || 0
@@ -119,9 +139,9 @@ export function gerarPortas(equipamento) {
     for (let i = 1; i <= quantidade; i++) {
       portas.push(criarPortaBase(i, { sfp: false }))
     }
-    const uplinks = Number(equipamento.quantidadeUplink) || 0
-    for (let i = 1; i <= uplinks; i++) {
-      portas.push(criarPortaBase(quantidade + i, { sfp: true }))
+    const slots = slotsSfpDoEquipamento(equipamento)
+    for (let i = 1; i <= slots; i++) {
+      portas.push(criarPortaBase(i, { sfp: true, padraoSlot: 'sfp' }))
     }
   } else {
     for (let i = 1; i <= quantidade; i++) {
@@ -187,7 +207,7 @@ export function portasVerso(equipamento) {
   return (equipamento.portas || []).filter((porta) => porta.lado === 'verso')
 }
 
-export function portasUplink(equipamento) {
+export function slotsSfp(equipamento) {
   return (equipamento.portas || []).filter((porta) => porta.sfp)
 }
 
@@ -207,7 +227,7 @@ export function descricaoVinculo(sala, porta) {
   const achado = porta?.vinculo ? buscarPortaVinculada(sala, porta) : null
   if (!achado || !achado.porta) return ''
   const lado = achado.porta.lado ? ` (${achado.porta.lado})` : ''
-  return `${achado.equipamento.nome} / porta ${achado.porta.numero}${lado}`
+  return `${achado.equipamento.nome} / ${rotuloPortaSimples(achado.porta)}${lado}`
 }
 
 // Resumo de ocupação do rack (falhas não contam como ocupação)
@@ -239,12 +259,14 @@ export function resumoRack(rack) {
 // Porta "em uso" = tem alguma conexão ou vínculo físico
 export function portaEmUso(porta) {
   return Boolean(
-    porta.vinculo ||
-      porta.uplink?.ativo ||
-      texto(porta.dispositivoConectado?.nome) ||
-      porta.dispositivoConectado?.tipo ||
-      texto(porta.pontoRede?.identificacao) ||
-      texto(porta.pontoRede?.local)
+    porta?.vinculo ||
+      // Slot SFP com módulo instalado também está em uso (mesmo sem vínculo).
+      (porta?.sfp && porta.modulo?.presente) ||
+      (!porta?.sfp && porta.uplink?.ativo) ||
+      texto(porta?.dispositivoConectado?.nome) ||
+      porta?.dispositivoConectado?.tipo ||
+      texto(porta?.pontoRede?.identificacao) ||
+      texto(porta?.pontoRede?.local)
   )
 }
 
@@ -253,7 +275,14 @@ export function portaTemDados(porta, categoriaPadrao = '') {
   return Boolean(
     texto(porta.nome) ||
       porta.vinculo ||
-      porta.uplink?.ativo ||
+      (!porta.sfp && porta.uplink?.ativo) ||
+      (porta.sfp &&
+        (porta.modulo?.presente ||
+          (porta.modulo &&
+            ['tipo', 'velocidade', 'conector', 'alcance'].some((chave) =>
+              texto(porta.modulo[chave])
+            )) ||
+          (porta.padraoSlot && porta.padraoSlot !== 'sfp'))) ||
       texto(porta.dispositivoConectado?.nome) ||
       porta.dispositivoConectado?.tipo ||
       texto(porta.dispositivoConectado?.mac) ||
@@ -286,7 +315,9 @@ export function calcularEstadoPorta(porta, falhas = []) {
     return 'critica'
   }
   if (falha) return 'atencao'
-  if (porta.uplink?.ativo) return 'uplink'
+  // Um slot SFP vazio é sempre "Livre": a marcação manual de tronco não se
+  // aplica a slots (isso evita que dados legados de "uplink" pinte o slot).
+  if (!porta.sfp && porta.uplink?.ativo) return 'uplink'
   if (!portaEmUso(porta)) return 'livre'
   return porta.ultimoTeste === 'PASS' ? 'certificada' : 'aguardando'
 }
@@ -411,8 +442,9 @@ export function portaCombinaFiltro(porta, estadoVisual, filtroId) {
       return estadoVisual === 'critica' || estadoVisual === 'atencao'
     case 'reservadas':
       return estadoVisual === 'bloqueada'
+    // Slots SFP vazios NÃO aparecem aqui: só slots com vínculo.
     case 'uplink':
-      return Boolean(porta.uplink?.ativo) || Boolean(porta.sfp)
+      return Boolean(porta.sfp && porta.vinculo)
     case 'est-livre':
       return estadoVisual === 'livre'
     case 'est-certificada':
@@ -501,7 +533,60 @@ export function portaBloqueanteReducao(equipamento, novaQuantidade) {
   return null
 }
 
-export function validarEquipamento(form, rack, equipamentoIdAtual) {
+// Portas/slots que serão removidos ao aplicar a nova quantidade.
+export function portasRemovidasAoRedimensionar(equipamento, form) {
+  const novaQuantidade = Number(form.quantidadePortas) || 0
+  const novosSlots =
+    equipamento.tipo === 'switch' ? slotsSfpDoEquipamento(form) : 0
+  const grupos =
+    equipamento.tipo === 'switch'
+      ? [
+          { portas: portasComuns(equipamento), limite: novaQuantidade, tipo: 'porta' },
+          { portas: slotsSfp(equipamento), limite: novosSlots, tipo: 'slot' },
+        ]
+      : [
+          { portas: portasComuns(equipamento), limite: novaQuantidade, tipo: 'porta' },
+          { portas: portasVerso(equipamento), limite: novaQuantidade, tipo: 'porta' },
+        ]
+  const removidas = []
+  for (const grupo of grupos) {
+    const ordenadas = [...grupo.portas].sort((a, b) => a.numero - b.numero)
+    for (const porta of ordenadas.slice(grupo.limite)) {
+      removidas.push({ porta, tipo: grupo.tipo })
+    }
+  }
+  return removidas
+}
+
+// O que será perdido, em linguagem simples, para o diálogo de confirmação.
+export function resumoPerdasReducao(removidas, categoriaPadrao = '') {
+  const perdas = removidas.filter(({ porta }) =>
+    portaTemDados(porta, categoriaPadrao)
+  )
+  const resumo = {
+    total: removidas.length,
+    comDados: perdas.length,
+    vinculos: perdas.filter(({ porta }) => porta.vinculo).length,
+    modulos: perdas.filter(
+      ({ porta, tipo }) => tipo === 'slot' && porta.modulo?.presente
+    ).length,
+    pontos: perdas.filter(
+      ({ porta }) =>
+        porta.pontoRede?.pontoId || texto(porta.pontoRede?.identificacao)
+    ).length,
+    descricoes: perdas.slice(0, 5).map(({ porta, tipo }) =>
+      tipo === 'slot'
+        ? `Slot SFP ${porta.numero}`
+        : `Porta ${porta.numero}${porta.lado ? ` (${porta.lado})` : ''}`
+    ),
+  }
+  if (perdas.length > 5) {
+    resumo.descricoes.push(`e mais ${perdas.length - 5} item(ns)`)
+  }
+  return resumo
+}
+
+export function validarEquipamento(form, rack, equipamentoIdAtual, opcoes = {}) {
   const erros = {}
   const tipo = form.tipo
   const nome = texto(form.nome)
@@ -513,9 +598,20 @@ export function validarEquipamento(form, rack, equipamentoIdAtual) {
   }
 
   if (tipo === 'switch') {
-    const uplinks = Number(form.quantidadeUplink)
-    if (!Number.isInteger(uplinks) || uplinks < 0 || uplinks > 4) {
-      erros.quantidadeUplink = 'Escolha de 0 a 4 portas de uplink/SFP.'
+    const slots = Number(form.quantidadeSlotsSfp)
+    // Novos equipamentos usam apenas 0/2/4/6/8. Um valor legado (1 ou 3)
+    // continua editável somente quando já era o valor do equipamento.
+    const atual = equipamentoIdAtual
+      ? (rack.equipamentos || []).find((eq) => eq.id === equipamentoIdAtual)
+      : null
+    const legadoAtual = atual ? slotsSfpDoEquipamento(atual) : null
+    if (
+      !Number.isInteger(slots) ||
+      slots < 0 ||
+      slots > 8 ||
+      (!QTD_SLOTS_SFP.includes(slots) && slots !== legadoAtual)
+    ) {
+      erros.quantidadeSlotsSfp = 'Escolha 0, 2, 4, 6 ou 8 slots SFP.'
     }
     const ip = texto(form.ipGerencia)
     if (ip && !IPV4_REGEX.test(ip)) {
@@ -536,37 +632,9 @@ export function validarEquipamento(form, rack, equipamentoIdAtual) {
     erros.posicaoU = `Já existe um equipamento na posição U${posicao}.`
   }
 
-  // Redução de portas só é permitida sem dados acima do novo limite
-  if (equipamentoIdAtual) {
-    const equipamentoAtual = (rack.equipamentos || []).find(
-      (eq) => eq.id === equipamentoIdAtual
-    )
-    if (equipamentoAtual) {
-      const bloqueio = portaBloqueanteReducao(equipamentoAtual, quantidade)
-      if (bloqueio) {
-        const sufixo =
-          equipamentoAtual.tipo === 'patch_panel' && bloqueio.lado === 'verso'
-            ? ' (verso)'
-            : equipamentoAtual.tipo === 'patch_panel'
-              ? ' (frente)'
-              : ''
-        erros.quantidadePortas = `A porta ${bloqueio.numero}${sufixo} ainda tem dados (vínculo, dispositivo ou falha). Limpe-a antes de reduzir a quantidade de portas.`
-      }
-      // Redução de uplinks/SFP também é bloqueada com portas SFP em uso
-      if (equipamentoAtual.tipo === 'switch') {
-        const novosUplinks = Number(form.quantidadeUplink)
-        const sfpsRemovidas = portasUplink(equipamentoAtual).slice(novosUplinks)
-        if (
-          sfpsRemovidas.some((porta) =>
-            portaTemDados(porta, equipamentoAtual.categoriaCaboPadrao)
-          )
-        ) {
-          erros.quantidadeUplink =
-            'Há portas SFP com dados/vínculos acima do novo limite. Limpe-as antes de reduzir os uplinks.'
-        }
-      }
-    }
-  }
+  // Reduzir quantidade é permitido: a tela mostra as perdas e pede
+  // confirmação antes de gravar (portasRemovidasAoRedimensionar). Aqui não
+  // há erro de validação — a confirmação é uma decisão do usuário.
   return erros
 }
 
@@ -663,46 +731,106 @@ export function excluirRack(salaId, rackId) {
 // ----- Equipamentos -----
 
 // Ajusta um grupo de portas (comuns/frente/verso) para a nova quantidade.
-// Devolve { lista } ou { erro } quando há portas com dados acima do limite.
-function ajustarGrupoPortas(lista, novaQuantidade, criar, categoriaPadrao) {
+// Devolve { lista, removidas } ou { erro } quando há dados acima do limite
+// e a redução ainda não foi confirmada pela tela.
+function ajustarGrupoPortas(
+  lista,
+  novaQuantidade,
+  criar,
+  categoriaPadrao,
+  permitirPerda
+) {
   const ordenadas = [...lista].sort((a, b) => a.numero - b.numero)
-  if (novaQuantidade === ordenadas.length) return { lista: ordenadas }
+  if (novaQuantidade === ordenadas.length) return { lista: ordenadas, removidas: [] }
   if (novaQuantidade > ordenadas.length) {
     const novas = []
     for (let i = ordenadas.length + 1; i <= novaQuantidade; i++) {
       novas.push(criar(i))
     }
-    return { lista: [...ordenadas, ...novas] }
+    return { lista: [...ordenadas, ...novas], removidas: [] }
   }
   const removidas = ordenadas.filter((porta) => porta.numero > novaQuantidade)
-  if (removidas.some((porta) => portaTemDados(porta, categoriaPadrao))) {
+  if (
+    !permitirPerda &&
+    removidas.some((porta) => portaTemDados(porta, categoriaPadrao))
+  ) {
     return { erro: true }
   }
-  return { lista: ordenadas.filter((porta) => porta.numero <= novaQuantidade) }
+  return {
+    lista: ordenadas.filter((porta) => porta.numero <= novaQuantidade),
+    removidas,
+  }
 }
 
-function redimensionarPortas(equipamento) {
+// Desfaz, na sala, tudo que apontava para as portas removidas. Chamado apenas
+// após a confirmação da redução, antes de salvar o equipamento.
+function limparPortasRemovidas(sala, equipamento, removidas) {
+  if (removidas.length === 0) return
+  for (const porta of removidas) {
+    if (porta.vinculo) {
+      const outroEquip = encontrarEquipamentoNaSala(
+        sala,
+        porta.vinculo.equipamentoId
+      )
+      const outraPorta = outroEquip && encontrarPorta(outroEquip, porta.vinculo.portaId)
+      if (outraPorta?.vinculo?.portaId === porta.id) outraPorta.vinculo = null
+    }
+    const pontoId = porta.pontoRede?.pontoId
+    if (pontoId) {
+      for (const ponto of sala.pontos || []) {
+        if (ponto.id !== pontoId) continue
+        if (ponto.patchPanelId === equipamento.id && ponto.portaPatchPanelId === porta.id) {
+          ponto.patchPanelId = null
+          ponto.portaPatchPanelId = null
+          ponto.portaPatchPanel = null
+        }
+        if (ponto.switchId === equipamento.id && ponto.portaSwitchId === porta.id) {
+          ponto.switchId = null
+          ponto.portaSwitchId = null
+          ponto.portaSwitch = null
+        }
+      }
+    }
+  }
+  // Falhas ATIVAS dessas portas saem da aba Falhas; resolvidas ficam no
+  // histórico (o id da porta removida deixa de existir).
+  removerFalhasDasPortas(sala, { portas: removidas })
+}
+
+function redimensionarPortas(sala, equipamento, opcoes = {}) {
+  const permitirPerda = Boolean(opcoes.confirmarReducao)
   const quantidade = Number(equipamento.quantidadePortas) || 0
   const padrao = equipamento.categoriaCaboPadrao || ''
+  let removidas = []
   if (equipamento.tipo === 'switch') {
     const comuns = portasComuns(equipamento)
-    const sfps = portasUplink(equipamento)
+    // Equipamentos antigos numeravam os SFPs depois das RJ45 (25, 26...).
+    // Normalizar para 1..M antes de ajustar preserva vínculos e módulos e
+    // evita que slots em uso sejam confundidos com portas acima do limite.
+    const slots = slotsSfp(equipamento)
+      .slice()
+      .sort((a, b) => a.numero - b.numero)
+      .map((porta, indice) => ({ ...porta, numero: indice + 1 }))
     const ajuste = ajustarGrupoPortas(
       comuns,
       quantidade,
       (i) => criarPortaBase(i, { sfp: false }),
-      padrao
+      padrao,
+      permitirPerda
     )
-    if (ajuste.erro) return false
-    // SFPs sempre renumerados para depois da última porta comum
-    const novosSfps =
-      Number(equipamento.quantidadeUplink) === sfps.length
-        ? sfps
-        : sfps.slice(0, Number(equipamento.quantidadeUplink))
-    novosSfps.forEach((porta, i) => {
-      porta.numero = quantidade + 1 + i
-    })
-    equipamento.portas = [...ajuste.lista, ...novosSfps]
+    // Slots têm numeração própria (1..M) e são ajustados como as demais
+    // portas: os objetos existentes são reaproveitados, preservando vínculos,
+    // módulos e histórico; novos slots são criados quando a quantidade sobe.
+    const ajusteSlots = ajustarGrupoPortas(
+      slots,
+      slotsSfpDoEquipamento(equipamento),
+      (i) => criarPortaBase(i, { sfp: true, padraoSlot: 'sfp' }),
+      '',
+      permitirPerda
+    )
+    if (ajuste.erro || ajusteSlots.erro) return false
+    removidas = [...ajuste.removidas, ...ajusteSlots.removidas]
+    equipamento.portas = [...ajuste.lista, ...ajusteSlots.lista]
   } else {
     const frentes = portasComuns(equipamento)
     const versos = portasVerso(equipamento)
@@ -710,17 +838,21 @@ function redimensionarPortas(equipamento) {
       frentes,
       quantidade,
       (i) => criarPortaBase(i, { lado: 'frente', categoriaCabo: padrao }),
-      padrao
+      padrao,
+      permitirPerda
     )
     const ajusteVerso = ajustarGrupoPortas(
       versos,
       quantidade,
       (i) => criarPortaBase(i, { lado: 'verso', categoriaCabo: padrao }),
-      padrao
+      padrao,
+      permitirPerda
     )
     if (ajusteFrente.erro || ajusteVerso.erro) return false
+    removidas = [...ajusteFrente.removidas, ...ajusteVerso.removidas]
     equipamento.portas = [...ajusteFrente.lista, ...ajusteVerso.lista]
   }
+  limparPortasRemovidas(sala, equipamento, removidas)
   return true
 }
 
@@ -736,7 +868,8 @@ export function criarEquipamento(salaId, rackId, dados) {
     nome: texto(dados.nome),
     modelo: texto(dados.modelo),
     quantidadePortas: Number(dados.quantidadePortas),
-    quantidadeUplink: dados.tipo === 'switch' ? Number(dados.quantidadeUplink) || 0 : 0,
+    quantidadeSlotsSfp:
+      dados.tipo === 'switch' ? slotsSfpDoEquipamento(dados) : 0,
     posicaoU: Number(dados.posicaoU),
     ipGerencia: texto(dados.ipGerencia),
     categoriaCaboPadrao: dados.tipo === 'patch_panel' ? dados.categoriaCaboPadrao : '',
@@ -755,19 +888,30 @@ export function editarEquipamento(salaId, rackId, equipamentoId, dados) {
   const rack = sala && encontrarRack(sala, rackId)
   const equipamento = rack && encontrarEquipamentoEmRack(rack, equipamentoId)
   if (!equipamento) return null
+
+  // Nunca alterar o cache se a redução não foi confirmada e há perdas.
+  const removidas = portasRemovidasAoRedimensionar(equipamento, dados)
+  if (!dados.confirmarReducao && removidas.length > 0) {
+    const perdas = resumoPerdasReducao(
+      removidas,
+      equipamento.categoriaCaboPadrao || ''
+    )
+    if (perdas.comDados > 0) return null
+  }
+
   Object.assign(equipamento, {
     nome: texto(dados.nome),
     modelo: texto(dados.modelo),
     quantidadePortas: Number(dados.quantidadePortas),
-    quantidadeUplink:
-      equipamento.tipo === 'switch' ? Number(dados.quantidadeUplink) || 0 : 0,
+    quantidadeSlotsSfp:
+      equipamento.tipo === 'switch' ? slotsSfpDoEquipamento(dados) : 0,
     posicaoU: Number(dados.posicaoU),
     ipGerencia: texto(dados.ipGerencia),
     categoriaCaboPadrao:
       equipamento.tipo === 'patch_panel' ? dados.categoriaCaboPadrao : '',
     observacoes: texto(dados.observacoes),
   })
-  if (!redimensionarPortas(equipamento)) return null
+  if (!redimensionarPortas(sala, equipamento, dados)) return null
   salvarSalas(salas)
   return equipamento
 }
@@ -799,6 +943,16 @@ export function salvarPorta(salaId, equipamentoId, portaId, dados) {
   const porta = equipamento && encontrarPorta(equipamento, portaId)
   if (!porta) return null
 
+  // Slot SFP: velocidade do módulo nunca pode passar do padrão do slot.
+  if (porta.sfp) {
+    const erroSfp = validarModuloSfp({
+      sfp: true,
+      padraoSlot: dados.padraoSlot ?? porta.padraoSlot ?? 'sfp',
+      modulo: { ...(porta.modulo || {}), ...(dados.modulo || {}) },
+    })
+    if (erroSfp) return null
+  }
+
   // 0. Retrato dos valores atuais (para o histórico das mudanças)
   const antes = {
     nome: porta.nome,
@@ -807,6 +961,8 @@ export function salvarPorta(salaId, equipamentoId, portaId, dados) {
     pontoRede: { ...porta.pontoRede },
     dispositivoConectado: { ...porta.dispositivoConectado },
     uplink: { ...porta.uplink },
+    padraoSlot: porta.padraoSlot || 'sfp',
+    modulo: { ...(porta.modulo || {}) },
     ultimoTeste: porta.ultimoTeste,
     categoriaCabo: porta.categoriaCabo,
     comprimentoM: porta.comprimentoM,
@@ -880,6 +1036,21 @@ export function salvarPorta(salaId, equipamentoId, portaId, dados) {
     vlanNativa: texto(dados.vlanNativa),
     vlansPermitidas: texto(dados.vlansPermitidas),
     uplink: dados.uplink || { ativo: false, destino: '' },
+    ...(porta.sfp
+      ? {
+          padraoSlot: dados.padraoSlot || porta.padraoSlot || 'sfp',
+          // Slot vazio não guarda dados de módulo (nem legados).
+          modulo: {
+            presente: Boolean(dados.modulo?.presente),
+            tipo: dados.modulo?.presente ? dados.modulo.tipo || '' : '',
+            velocidade: dados.modulo?.presente
+              ? dados.modulo.velocidade || ''
+              : '',
+            conector: dados.modulo?.presente ? dados.modulo.conector || '' : '',
+            alcance: dados.modulo?.presente ? dados.modulo.alcance || '' : '',
+          },
+        }
+      : {}),
     ultimoTeste: dados.ultimoTeste || 'SEM_TESTE',
     observacao: texto(dados.observacao),
     dispositivoConectado: {
@@ -955,6 +1126,20 @@ export function salvarPorta(salaId, equipamentoId, portaId, dados) {
   } else if (antes.uplink.ativo && !porta.uplink.ativo) {
     registros.push('Uplink desativado')
   }
+  if (porta.sfp) {
+    const tinhaModulo = Boolean(antes.modulo?.presente)
+    const temModulo = Boolean(porta.modulo?.presente)
+    if (tinhaModulo !== temModulo) {
+      registros.push(temModulo ? 'Módulo SFP instalado' : 'Módulo SFP removido')
+    } else if (
+      antes.padraoSlot !== porta.padraoSlot ||
+      ['tipo', 'velocidade', 'conector', 'alcance'].some(
+        (chave) => antes.modulo?.[chave] !== porta.modulo?.[chave]
+      )
+    ) {
+      registros.push('Dados do slot SFP atualizados')
+    }
+  }
   if (antes.estado !== porta.estado) {
     registros.push(
       `Estado: ${ROTULO_ESTADO_CAMPO[antes.estado] || antes.estado || 'Ativa'} → ${
@@ -1011,7 +1196,7 @@ export function salvarPortasLote(salaId, equipamentoId, portaIds, campos) {
 // Rótulo do alvo da falha no formato "EQUIP / porta N (lado)"
 export function alvoFalhaPorta(equipamento, porta) {
   const sufixo = porta.lado ? ` (${porta.lado})` : ''
-  return `${equipamento.nome} / porta ${porta.numero}${sufixo}`
+  return `${equipamento.nome} / ${rotuloPortaSimples(porta)}${sufixo}`
 }
 
 // Registra uma falha na seção "Falhas e manutenção" da sala e vincula à porta
@@ -1063,7 +1248,7 @@ export function registrarTestePorta(salaId, equipamentoId, portaId, resultado) {
 }
 
 // Libera a porta: desfaz a conexão e os vínculos (dispositivo, ponto de
-// rede, vínculo bidirecional e uplink). Mantém nome, estado, categoria
+// rede, vínculo bidirecional e uplink; em slot SFP, remove o módulo). Mantém nome, estado, categoria
 // do cabo, resultado do teste e observação.
 export function liberarPorta(salaId, equipamentoId, portaId) {
   const salas = carregarSalas()
@@ -1087,7 +1272,10 @@ export function liberarPorta(salaId, equipamentoId, portaId) {
   porta.dispositivoConectado = { tipo: '', nome: '', mac: '', ip: '' }
   porta.pontoRede = { pontoId: null, identificacao: '', local: '' }
   porta.uplink = { ativo: false, destino: '' }
-  registrarHistorico(porta, 'Porta liberada')
+  if (porta.sfp) {
+    porta.modulo = { presente: false, tipo: '', velocidade: '', conector: '', alcance: '' }
+  }
+  registrarHistorico(porta, porta.sfp ? 'Slot SFP liberado' : 'Porta liberada')
   salvarSalas(salas)
   return porta
 }

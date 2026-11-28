@@ -17,8 +17,19 @@ import {
   LockIcon,
 } from '../icons'
 import { CATEGORIAS_CABO } from '../sala/opcoes'
+import {
+  QTD_SLOTS_SFP,
+  PADROES_SLOT_SFP,
+  VELOCIDADES_MODULO_SFP,
+  TIPOS_MODULO_SFP,
+  CONECTORES_MODULO_SFP,
+  padraoSlotSfpInfo,
+  velocidadeModuloSfpInfo,
+  tipoModuloSfpInfo,
+} from '../../utils/sfp'
 
 export { CATEGORIAS_CABO }
+export { opcoesQuantidadeSlotsSfp } from '../../utils/sfp'
 
 // Estados visuais das portas — SEMPRE calculados a partir dos dados
 // (utils/racks.js → calcularEstadoPorta), nunca salvos.
@@ -173,22 +184,41 @@ export function rotuloTeste(id) {
 
 export const ALTURAS_RACK = [12, 16, 24, 42, 48]
 
+// CampoSelect lê `valor` — usar `id` aqui fazia o select devolver o texto do
+// label ("24 portas") e a quantidade virar NaN ao gerar as portas.
 export const PORTAS_SWITCH = [
-  { id: '8', label: '8 portas' },
-  { id: '16', label: '16 portas' },
-  { id: '24', label: '24 portas' },
-  { id: '48', label: '48 portas' },
-  { id: 'custom', label: 'Personalizado' },
+  { valor: '8', label: '8 portas' },
+  { valor: '16', label: '16 portas' },
+  { valor: '24', label: '24 portas' },
+  { valor: '48', label: '48 portas' },
+  { valor: 'custom', label: 'Personalizado' },
 ]
 
 export const PORTAS_PATCH_PANEL = [
-  { id: '12', label: '12 portas' },
-  { id: '24', label: '24 portas' },
-  { id: '48', label: '48 portas' },
-  { id: 'custom', label: 'Personalizado' },
+  { valor: '12', label: '12 portas' },
+  { valor: '24', label: '24 portas' },
+  { valor: '48', label: '48 portas' },
+  { valor: 'custom', label: 'Personalizado' },
 ]
 
-export const QTD_UPLINK = [0, 1, 2, 3, 4]
+// Slots SFP são slots padronizados e removíveis, não "portas de uplink".
+// As regras ficam em utils/sfp.js (camada de dados sem JSX); reexportamos
+// para os componentes do módulo de racks.
+export {
+  QTD_SLOTS_SFP,
+  PADROES_SLOT_SFP,
+  VELOCIDADES_MODULO_SFP,
+  TIPOS_MODULO_SFP,
+  CONECTORES_MODULO_SFP,
+  padraoSlotSfpInfo,
+  velocidadeModuloSfpInfo,
+  tipoModuloSfpInfo,
+}
+
+// Rótulo curto e inequívoco: as numerações RJ45 e SFP são independentes.
+export function rotuloPortaCurto(porta) {
+  return porta?.sfp ? `Slot SFP ${porta.numero}` : `Porta ${porta.numero}`
+}
 
 export const LADOS_PATCH_PANEL = [
   { id: 'frente', label: 'Frente (lado do switch)' },
@@ -207,5 +237,5 @@ export const FILTROS_RAPIDOS = [
   { id: 'livres', label: 'Livres' },
   { id: 'com_falha', label: 'Com falha' },
   { id: 'reservadas', label: 'Reservadas' },
-  { id: 'uplink', label: 'Uplink' },
+  { id: 'uplink', label: 'SFP vinculado' },
 ]

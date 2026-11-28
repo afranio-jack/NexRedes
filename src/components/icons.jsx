@@ -346,6 +346,17 @@ export function BoxIcon({ size }) {
   )
 }
 
+// Slot SFP: transceptor removível (corpo retangular com conector à frente).
+export function SfpIcon({ size }) {
+  return (
+    <Svg size={size}>
+      <rect x="3" y="8" width="13" height="8" rx="1.5" />
+      <path d="M16 10h3l2 2-2 2h-3" />
+      <path d="M6 8v8M9 8v8" />
+    </Svg>
+  )
+}
+
 export function PlugIcon({ size }) {
   return (
     <Svg size={size}>

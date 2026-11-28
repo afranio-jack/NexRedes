@@ -9,8 +9,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { XIcon } from '../icons'
 import { CampoInput, CampoSelect, CampoTextarea } from '../sala/Campo'
+import ConfirmDialog from '../sala/ConfirmDialog'
 import { CATEGORIAS_CABO } from '../sala/opcoes'
-import { ALTURAS_RACK } from '../rack/opcoes'
+import { ALTURAS_RACK, opcoesQuantidadeSlotsSfp } from '../rack/opcoes'
 import {
   criarEquipamento,
   editarEquipamento,
@@ -18,6 +19,8 @@ import {
   editarRack,
   validarEquipamento,
   validarRack,
+  portasRemovidasAoRedimensionar,
+  resumoPerdasReducao,
 } from '../../utils/racks'
 import {
   salvarEquipamentoAssociado,
@@ -41,7 +44,7 @@ function estadoInicial(linha, salas, config) {
     rackId: '',
     posicaoU: '',
     quantidadePortas: String(config.rede.portasPadraoSwitch || '24'),
-    quantidadeUplink: '0',
+    quantidadeSlotsSfp: '0',
     categoriaCaboPadrao: CATEGORIAS_CABO[0],
     alturaU: '24',
     localizacao: '',
@@ -65,10 +68,9 @@ function estadoInicial(linha, salas, config) {
     quantidadePortas: linha.quantidadePortas
       ? String(linha.quantidadePortas)
       : base.quantidadePortas,
-    quantidadeUplink:
-      linha.quantidadeUplink !== undefined && linha.quantidadeUplink !== null
-        ? String(linha.quantidadeUplink)
-        : base.quantidadeUplink,
+    quantidadeSlotsSfp: String(
+      linha.quantidadeSlotsSfp ?? linha.quantidadeUplink ?? 0
+    ),
     categoriaCaboPadrao: linha.categoriaCaboPadrao || base.categoriaCaboPadrao,
     alturaU: linha.alturaU ? String(linha.alturaU) : base.alturaU,
     localizacao: linha.localizacao || '',
@@ -88,6 +90,7 @@ export default function EquipamentoForm({
   const config = useMemo(() => obterConfig(), [])
   const [form, setForm] = useState(() => estadoInicial(linha, salas, config))
   const [erros, setErros] = useState({})
+  const [reducao, setReducao] = useState(null) // { dados, extras, perdas }
   const drawerRef = useRef(null)
 
   const tiposDisponiveis = useMemo(() => {
@@ -123,7 +126,7 @@ export default function EquipamentoForm({
     document.body.style.overflow = 'hidden'
     drawerRef.current?.focus()
     function aoTeclar(evento) {
-      if (evento.key === 'Escape') {
+      if (evento.key === 'Escape' && !reducao) {
         evento.preventDefault()
         onFechar()
       }
@@ -133,8 +136,7 @@ export default function EquipamentoForm({
       document.body.style.overflow = scrollAnterior
       window.removeEventListener('keydown', aoTeclar)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [onFechar, reducao])
 
   function atualizar(chave, valor) {
     setForm((atual) => ({ ...atual, [chave]: valor }))
@@ -151,6 +153,32 @@ export default function EquipamentoForm({
     setForm((atual) => ({ ...atual, rackId, posicaoU: '' }))
   }
 
+  function salvarNoRack(dados, extras, confirmado) {
+    if (linha?.kind === 'rack_equipment') {
+      const salvo = editarEquipamento(linha.salaId, linha.rackId, linha.id, {
+        ...dados,
+        confirmarReducao: confirmado,
+      })
+      if (!salvo) {
+        onMostrarToast?.(
+          'Não foi possível salvar o equipamento. Verifique os dados e tente novamente.'
+        )
+        return false
+      }
+      salvarExtrasEquipamentoRack(linha.salaId, linha.id, extras)
+      onMostrarToast?.('Equipamento atualizado com sucesso')
+      return true
+    }
+    const novo = criarEquipamento(form.salaId, form.rackId, dados)
+    if (!novo) {
+      onMostrarToast?.('Não foi possível criar o equipamento no rack')
+      return false
+    }
+    salvarExtrasEquipamentoRack(form.salaId, novo.id, extras)
+    onMostrarToast?.('Equipamento criado com sucesso')
+    return true
+  }
+
   function aoSubmeter(evento) {
     evento.preventDefault()
     const novosErros = {}
@@ -165,8 +193,8 @@ export default function EquipamentoForm({
           {
             tipo: form.tipo === 'Switch' ? 'switch' : 'patch_panel',
             nome: form.nome,
-            quantidadePortas: form.quantidadePortas,
-            quantidadeUplink: form.quantidadeUplink,
+            quantidadePortas: Number(form.quantidadePortas),
+            quantidadeSlotsSfp: Number(form.quantidadeSlotsSfp),
             posicaoU: form.posicaoU,
             ipGerencia: form.ip,
             categoriaCaboPadrao: form.categoriaCaboPadrao,
@@ -213,33 +241,26 @@ export default function EquipamentoForm({
         tipo: form.tipo === 'Switch' ? 'switch' : 'patch_panel',
         nome: form.nome,
         modelo: form.modelo,
-        quantidadePortas: form.quantidadePortas,
-        quantidadeUplink: form.tipo === 'Switch' ? form.quantidadeUplink : 0,
+        quantidadePortas: Number(form.quantidadePortas),
+        quantidadeSlotsSfp: form.tipo === 'Switch' ? Number(form.quantidadeSlotsSfp) : 0,
         posicaoU: form.posicaoU,
         ipGerencia: form.tipo === 'Switch' ? form.ip : '',
         categoriaCaboPadrao:
           form.tipo === 'Patch panel' ? form.categoriaCaboPadrao : '',
         observacoes: form.observacoes,
       }
-      if (linha?.kind === 'rack_equipment') {
-        const salvo = editarEquipamento(linha.salaId, linha.rackId, linha.id, dados)
-        if (!salvo) {
-          onMostrarToast?.(
-            'Não foi possível salvar: há dados/vínculos nas portas acima do novo limite de portas ou uplinks'
-          )
+      if (linha?.kind === 'rack_equipment' && linha.equipamento) {
+        const removidas = portasRemovidasAoRedimensionar(linha.equipamento, dados)
+        const perdas = resumoPerdasReducao(
+          removidas,
+          linha.equipamento.categoriaCaboPadrao || ''
+        )
+        if (perdas.comDados > 0) {
+          setReducao({ dados, extras, perdas })
           return
         }
-        salvarExtrasEquipamentoRack(linha.salaId, linha.id, extras)
-        onMostrarToast?.('Equipamento atualizado com sucesso')
-      } else {
-        const novo = criarEquipamento(form.salaId, form.rackId, dados)
-        if (!novo) {
-          onMostrarToast?.('Não foi possível criar o equipamento no rack')
-          return
-        }
-        salvarExtrasEquipamentoRack(form.salaId, novo.id, extras)
-        onMostrarToast?.('Equipamento criado com sucesso')
       }
+      if (!salvarNoRack(dados, extras, false)) return
     } else if (isRack) {
       const dados = {
         nome: form.nome,
@@ -470,15 +491,12 @@ export default function EquipamentoForm({
                 {form.tipo === 'Switch' && (
                   <div className="redes-drawer-grade">
                     <CampoSelect
-                      chave="quantidadeUplink"
-                      label="Portas uplink/SFP"
-                      valor={form.quantidadeUplink}
-                      opcoes={[0, 1, 2, 3, 4].map((n) => ({
-                        valor: String(n),
-                        label: String(n),
-                      }))}
-                      erro={erros.quantidadeUplink}
-                      aoAlterar={(valor) => atualizar('quantidadeUplink', valor)}
+                      chave="quantidadeSlotsSfp"
+                      label="Slots SFP"
+                      valor={form.quantidadeSlotsSfp}
+                      opcoes={opcoesQuantidadeSlotsSfp(form.quantidadeSlotsSfp)}
+                      erro={erros.quantidadeSlotsSfp}
+                      aoAlterar={(valor) => atualizar('quantidadeSlotsSfp', valor)}
                     />
                     <CampoInput
                       chave="ipGerencia"
@@ -570,6 +588,22 @@ export default function EquipamentoForm({
           </footer>
         </form>
       </aside>
+
+      {reducao && (
+        <ConfirmDialog
+          titulo="Reduzir portas e slots SFP?"
+          texto={`Ao salvar, ${reducao.perdas.total} item(ns) serão removidos. ${reducao.perdas.comDados} contêm dados: ${reducao.perdas.vinculos} vínculo(s), ${reducao.perdas.modulos} módulo(s) SFP e ${reducao.perdas.pontos} ponto(s) de rede (${reducao.perdas.descricoes.join(', ')}). Esses dados serão perdidos; as demais portas mantêm seus ids e vínculos.`}
+          confirmarLabel="Reduzir e salvar"
+          cancelarLabel="Cancelar"
+          perigo
+          onConfirmar={() => {
+            const { dados, extras } = reducao
+            setReducao(null)
+            if (salvarNoRack(dados, extras, true)) onSalvo()
+          }}
+          onCancelar={() => setReducao(null)}
+        />
+      )}
     </div>
   )
 }

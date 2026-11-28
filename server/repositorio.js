@@ -98,6 +98,34 @@ function hojeISO() {
   return new Date().toISOString().slice(0, 10)
 }
 
+// Quantidades vindas da tela chegam como texto nos selects. Aqui elas são
+// convertidas e validadas antes de tocar no banco.
+function quantidadeInteira(valor, nome, minimo, maximo) {
+  const numero = Number(valor)
+  if (!Number.isInteger(numero) || numero < minimo || numero > maximo) {
+    throw erroHttp(400, `${nome}: informe um número inteiro entre ${minimo} e ${maximo}.`)
+  }
+  return numero
+}
+
+// Validação no servidor da coerência módulo × padrão do slot.
+function validarModuloSlot(padraoSlot, modulo) {
+  if (modulo.estado !== 'com_modulo') return
+  if (!TIPOS_MODULO_SFP.includes(modulo.tipo) || !modulo.tipo) {
+    throw erroHttp(400, 'Escolha o tipo do módulo SFP instalado.')
+  }
+  if (!VELOCIDADES_MODULO_SFP.includes(modulo.velocidade) || !modulo.velocidade) {
+    throw erroHttp(400, 'Escolha a velocidade do módulo SFP instalado.')
+  }
+  if (Gbps_MODULO_SFP[modulo.velocidade] > MAX_GBPS_SLOT_SFP[padraoSlot]) {
+    throw erroHttp(400, 'A velocidade do módulo SFP não pode passar do padrão do slot.')
+  }
+  const tiposFibra = ['fibra_multimodo_sx', 'fibra_monomodo_lx_lr', 'aoc']
+  if (tiposFibra.includes(modulo.tipo) && !modulo.conector) {
+    throw erroHttp(400, 'Escolha o conector do módulo de fibra.')
+  }
+}
+
 const TIPOS_SALA = [
   'Administrativo',
   'Sala de aula',
@@ -132,6 +160,30 @@ const VELOCIDADES = ['auto', '10/100', '1gbps', '2.5gbps', '10gbps']
 const MODOS_POE = ['desligado', 'poe', 'poe+', 'poe++']
 const RESULTADOS_TESTE = ['SEM_TESTE', 'PASS', 'FAIL']
 const MAPAS_FIOS = ['', 'OK', 'Falha']
+const TIPOS_PORTA_SWITCH = ['normal', 'sfp']
+const QTD_SLOTS_SFP = [0, 2, 4, 6, 8]
+const PADROES_SLOT_SFP = ['sfp', 'sfp_plus', 'sfp28']
+const ESTADOS_MODULO_SFP = ['vazio', 'com_modulo']
+const TIPOS_MODULO_SFP = [
+  '',
+  'fibra_multimodo_sx',
+  'fibra_monomodo_lx_lr',
+  'cobre_rj45',
+  'dac',
+  'aoc',
+]
+const VELOCIDADES_MODULO_SFP = ['', '1gbps', '10gbps', '25gbps']
+const CONECTORES_MODULO_SFP = ['', 'LC', 'LC Duplex', 'SC']
+const Gbps_MODULO_SFP = {
+  '1gbps': 1,
+  '10gbps': 10,
+  '25gbps': 25,
+}
+const MAX_GBPS_SLOT_SFP = {
+  sfp: 1,
+  sfp_plus: 10,
+  sfp28: 25,
+}
 const TIPOS_EQUIPAMENTO_SALA = [
   'Máquina',
   'Roteador',
@@ -152,7 +204,8 @@ function portaDeLinha(linha, ladoPadrao = null) {
     id: linha.id,
     numero: linha.numero,
     lado: linha.lado ?? ladoPadrao,
-    sfp: linha.tipo === 'uplink',
+    // `uplink` é o valor legado, convertido para `sfp` pela migração 008.
+    sfp: linha.tipo === 'sfp' || linha.tipo === 'uplink',
     nome: linha.nome,
     estado: linha.estado,
     dispositivoConectado: {
@@ -174,6 +227,14 @@ function portaDeLinha(linha, ladoPadrao = null) {
     vlanNativa: linha.vlan_nativa,
     vlansPermitidas: linha.vlans_permitidas,
     uplink: { ativo: linha.uplink_ativo, destino: linha.uplink_destino },
+    padraoSlot: linha.padrao_slot || 'sfp',
+    modulo: {
+      presente: linha.modulo_estado === 'com_modulo',
+      tipo: linha.modulo_tipo || '',
+      velocidade: linha.modulo_velocidade || '',
+      conector: linha.modulo_conector || '',
+      alcance: linha.modulo_alcance || '',
+    },
     ultimoTeste: linha.ultimo_teste,
     dataUltimoTeste: paraISO(linha.data_ultimo_teste),
     falhaId: linha.falha_id,
@@ -190,7 +251,10 @@ function equipamentoDeLinha(linha, tipo) {
     nome: linha.nome,
     modelo: linha.modelo,
     quantidadePortas: linha.quantidade_portas,
-    quantidadeUplink: tipo === 'switch' ? linha.quantidade_uplinks : 0,
+    quantidadeSlotsSfp:
+      tipo === 'switch'
+        ? (linha.quantidade_slots_sfp ?? linha.quantidade_uplinks ?? 0)
+        : 0,
     posicaoU: linha.posicao_u,
     ipGerencia: linha.endereco_ip,
     categoriaCaboPadrao: tipo === 'patch_panel' ? linha.categoria_cabo : '',
@@ -526,7 +590,7 @@ const COLUNAS_SWITCH = [
   'marca',
   'modelo',
   'quantidade_portas',
-  'quantidade_uplinks',
+  'quantidade_slots_sfp',
   'posicao_u',
   'endereco_ip',
   'observacoes',
@@ -582,6 +646,12 @@ const COLUNAS_SWITCH_PORTA = [
   'observacao',
   'historico',
   'criado_em',
+  'padrao_slot',
+  'modulo_estado',
+  'modulo_tipo',
+  'modulo_velocidade',
+  'modulo_conector',
+  'modulo_alcance',
 ]
 const COLUNAS_PATCH_PANEL_PORTA = [
   'id',
@@ -636,15 +706,56 @@ const UPSERT_PATCH_PANEL_PORTA = montarUpsert(
 )
 const UPSERT_PONTO = montarUpsert('pontos_rede', COLUNAS_PONTO)
 
-function valoresPorta(porta, equipamentoId, usuarioId, falhaIds) {
+function valoresPorta(
+  porta,
+  equipamentoId,
+  usuarioId,
+  falhaIds,
+  tipoEquipamento = 'switch',
+  slots = 0
+) {
   const falhaId =
     porta.falhaId && falhaIds.has(porta.falhaId) ? porta.falhaId : null
+  const sfp = Boolean(porta.sfp)
+  if (sfp && tipoEquipamento !== 'switch') {
+    throw erroHttp(400, 'Patch panel não aceita slots SFP.')
+  }
+  const numero = inteiro(porta.numero, 0)
+  if (sfp && numero > slots) {
+    throw erroHttp(400, 'Slot SFP acima da quantidade de slots do switch.')
+  }
+  const padraoBruto = texto(porta.padraoSlot || 'sfp')
+  if (sfp && !PADROES_SLOT_SFP.includes(padraoBruto)) {
+    throw erroHttp(400, 'Padrão de slot SFP inválido.')
+  }
+  const padraoSlot = sfp ? padraoBruto : 'sfp'
+  const comModulo = sfp && booleano(porta.modulo?.presente)
+  const modulo = {
+    estado: comModulo ? 'com_modulo' : 'vazio',
+    tipo: comModulo ? texto(porta.modulo?.tipo) : '',
+    velocidade: comModulo ? texto(porta.modulo?.velocidade) : '',
+    conector: comModulo ? texto(porta.modulo?.conector) : '',
+    alcance: comModulo ? texto(porta.modulo?.alcance) : '',
+  }
+  if (!ESTADOS_MODULO_SFP.includes(modulo.estado)) {
+    throw erroHttp(400, 'Estado do módulo SFP inválido.')
+  }
+  if (comModulo && !TIPOS_MODULO_SFP.includes(modulo.tipo)) {
+    throw erroHttp(400, 'Tipo de módulo SFP inválido.')
+  }
+  if (comModulo && !VELOCIDADES_MODULO_SFP.includes(modulo.velocidade)) {
+    throw erroHttp(400, 'Velocidade de módulo SFP inválida.')
+  }
+  if (comModulo && !CONECTORES_MODULO_SFP.includes(modulo.conector)) {
+    throw erroHttp(400, 'Conector de módulo SFP inválido.')
+  }
+  validarModuloSlot(padraoSlot, modulo)
   return {
     id: uuid(porta.id, 'Porta com identificador inválido'),
     usuario_id: usuarioId,
     equipamento_id: equipamentoId,
-    numero: inteiro(porta.numero, 0),
-    tipo: porta.sfp ? 'uplink' : 'normal',
+    numero,
+    tipo: sfp ? 'sfp' : 'normal',
     nome: texto(porta.nome),
     estado: umDe(porta.estado, ESTADOS_PORTA, 'ativa'),
     dispositivo_tipo: umDe(
@@ -671,7 +782,56 @@ function valoresPorta(porta, equipamentoId, usuarioId, falhaIds) {
     observacao: texto(porta.observacao),
     historico: JSON.stringify(lista(porta.historico)),
     criado_em: instanteOuNull(porta.criadoEm) || new Date(),
+    padrao_slot: padraoSlot,
+    modulo_estado: modulo.estado,
+    modulo_tipo: modulo.tipo,
+    modulo_velocidade: modulo.velocidade,
+    modulo_conector: modulo.conector,
+    modulo_alcance: modulo.alcance,
   }
+}
+
+// Validação das quantidades no servidor, dentro da transação. Valores legados
+// de slots (1 ou 3) só são aceitos quando já estavam gravados para o usuário.
+async function validarQuantidadesEquipamento(cliente, switches, patchPanels, usuarioId) {
+  const quantidades = new Map()
+  for (const { equipamento, equipamentoId } of switches) {
+    const portas = quantidadeInteira(
+      equipamento.quantidadePortas,
+      'Quantidade de portas do switch',
+      1,
+      96
+    )
+    const slots = quantidadeInteira(
+      equipamento.quantidadeSlotsSfp ?? equipamento.quantidadeUplink ?? 0,
+      'Quantidade de slots SFP',
+      0,
+      8
+    )
+    if (!QTD_SLOTS_SFP.includes(slots)) {
+      const atual = await cliente.query(
+        'SELECT quantidade_slots_sfp FROM switches WHERE id = $1 AND usuario_id = $2',
+        [equipamentoId, usuarioId]
+      )
+      const legado = Number(atual.rows[0]?.quantidade_slots_sfp)
+      if (!atual.rowCount || legado !== slots) {
+        throw erroHttp(400, 'Escolha 0, 2, 4, 6 ou 8 slots SFP.')
+      }
+    }
+    quantidades.set(equipamentoId, { portas, slots })
+  }
+  for (const { equipamento, equipamentoId } of patchPanels) {
+    quantidades.set(equipamentoId, {
+      portas: quantidadeInteira(
+        equipamento.quantidadePortas,
+        'Quantidade de portas do patch panel',
+        1,
+        96
+      ),
+      slots: 0,
+    })
+  }
+  return quantidades
 }
 
 export async function salvarSalas(usuarioId, salas) {
@@ -686,6 +846,7 @@ export async function salvarSalas(usuarioId, salas) {
   const pontos = []
   const falhas = []
   const equipamentos = []
+  const chavesPortaSwitch = new Set()
 
   for (const sala of listaSalas) {
     const salaId = uuid(sala.id, 'Sala com identificador inválido')
@@ -711,6 +872,12 @@ export async function salvarSalas(usuarioId, salas) {
         if (equipamento.tipo === 'switch') {
           switches.push({ rackId, equipamento, equipamentoId })
           for (const porta of lista(equipamento.portas)) {
+            const tipoPorta = porta.sfp ? 'sfp' : 'normal'
+            const chave = `${equipamentoId}:${tipoPorta}:${inteiro(porta.numero, 0)}`
+            if (chavesPortaSwitch.has(chave)) {
+              throw erroHttp(400, 'Há portas duplicadas neste switch.')
+            }
+            chavesPortaSwitch.add(chave)
             switchPortas.push({ equipamentoId, porta })
           }
         } else {
@@ -840,6 +1007,13 @@ export async function salvarSalas(usuarioId, salas) {
       usuarioId
     )
 
+    const quantidades = await validarQuantidadesEquipamento(
+      cliente,
+      switches,
+      patchPanels,
+      usuarioId
+    )
+
     // 1. Salas
     for (const sala of listaSalas) {
       const salaId = uuid(sala.id, 'Sala com identificador inválido')
@@ -914,8 +1088,9 @@ export async function salvarSalas(usuarioId, salas) {
       ])
     }
 
-    // 5. Switches e suas portas
+    // 5. Switches e suas portas (mesma transação: nunca um sem o outro)
     for (const { rackId, equipamento, equipamentoId } of switches) {
+      const quantidade = quantidades.get(equipamentoId)
       await executarUpsert(cliente, UPSERT_SWITCH, [
         equipamentoId,
         usuarioId,
@@ -923,8 +1098,8 @@ export async function salvarSalas(usuarioId, salas) {
         texto(equipamento.nome) || 'Switch sem nome',
         texto(equipamento.fabricante),
         texto(equipamento.modelo),
-        Math.max(1, inteiro(equipamento.quantidadePortas, 24)),
-        Math.min(4, Math.max(0, inteiro(equipamento.quantidadeUplink, 0))),
+        quantidade.portas,
+        quantidade.slots,
         Math.max(1, inteiro(equipamento.posicaoU, 1)),
         texto(equipamento.ipGerencia),
         texto(equipamento.observacoes),
@@ -937,7 +1112,14 @@ export async function salvarSalas(usuarioId, salas) {
       ])
     }
     for (const { equipamentoId, porta } of switchPortas) {
-      const valores = valoresPorta(porta, equipamentoId, usuarioId, falhaIdsSet)
+      const valores = valoresPorta(
+        porta,
+        equipamentoId,
+        usuarioId,
+        falhaIdsSet,
+        'switch',
+        quantidades.get(equipamentoId).slots
+      )
       if (valores.numero <= 0) throw erroHttp(400, 'Porta com número inválido')
       await executarUpsert(cliente, UPSERT_SWITCH_PORTA, [
         valores.id,
@@ -967,6 +1149,12 @@ export async function salvarSalas(usuarioId, salas) {
         valores.observacao,
         valores.historico,
         valores.criado_em,
+        valores.padrao_slot,
+        valores.modulo_estado,
+        valores.modulo_tipo,
+        valores.modulo_velocidade,
+        valores.modulo_conector,
+        valores.modulo_alcance,
       ])
     }
 
@@ -978,7 +1166,7 @@ export async function salvarSalas(usuarioId, salas) {
         rackId,
         texto(equipamento.nome) || 'Patch panel sem nome',
         texto(equipamento.modelo),
-        Math.max(1, inteiro(equipamento.quantidadePortas, 24)),
+        quantidades.get(equipamentoId).portas,
         texto(equipamento.categoriaCaboPadrao),
         Math.max(1, inteiro(equipamento.posicaoU, 1)),
         texto(equipamento.observacoes),
@@ -991,7 +1179,14 @@ export async function salvarSalas(usuarioId, salas) {
       ])
     }
     for (const { equipamentoId, porta } of patchPanelPortas) {
-      const valores = valoresPorta(porta, equipamentoId, usuarioId, falhaIdsSet)
+      const valores = valoresPorta(
+        porta,
+        equipamentoId,
+        usuarioId,
+        falhaIdsSet,
+        'patch_panel',
+        0
+      )
       if (valores.numero <= 0) throw erroHttp(400, 'Porta com número inválido')
       const lado = porta.lado === 'verso' ? 'verso' : 'frente'
       let switchPortaId = null

@@ -72,6 +72,7 @@ export function CampoInput({
 }
 
 // opcoes: lista de strings ou de objetos { valor, label }
+// `id` também é aceito como valor para listas de opções fixas do app.
 export function CampoSelect({
   chave,
   label,
@@ -100,7 +101,8 @@ export function CampoSelect({
         onChange={(event) => aoAlterar(event.target.value)}
       >
         {opcoes.map((opcao) => {
-          const valorOpcao = typeof opcao === 'string' ? opcao : opcao.valor
+          const valorOpcao =
+            typeof opcao === 'string' ? opcao : opcao.valor ?? opcao.id
           const labelOpcao = typeof opcao === 'string' ? opcao : opcao.label
           const desabilitada =
             typeof opcao === 'object' && opcao.desabilitada ? true : undefined

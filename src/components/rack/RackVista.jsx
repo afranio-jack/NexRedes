@@ -6,6 +6,7 @@ import {
   calcularEstadoPorta,
   piorEstado,
   portasComuns,
+  slotsSfpDoEquipamento,
 } from '../../utils/racks'
 import { estadoPortaInfo } from './opcoes'
 
@@ -78,8 +79,8 @@ export default function RackVista({ rack, sala, onAbrirEquipamento }) {
                   <span>
                     {eSwitch ? 'Switch' : 'Patch panel'} ·{' '}
                     {equipamento.quantidadePortas} portas
-                    {eSwitch && equipamento.quantidadeUplink > 0
-                      ? ` + ${equipamento.quantidadeUplink} SFP`
+                    {eSwitch && slotsSfpDoEquipamento(equipamento) > 0
+                      ? ` + ${slotsSfpDoEquipamento(equipamento)} slots SFP`
                       : ''}
                   </span>
                 </span>
