@@ -105,19 +105,16 @@ function lerToken(req) {
   return lerCookies(req)[COOKIE_SESSAO] || ''
 }
 
-function hostDaRequisicao(req) {
-  const host = texto(req.headers.host)
-  if (host.startsWith('[')) {
-    const fim = host.indexOf(']')
-    return fim === -1 ? host : host.slice(0, fim + 1)
-  }
-  return host.split(':')[0]
-}
-
+// O atributo Secure acompanha o ambiente, não o Host: em produção (ou atrás
+// de um proxy que informa HTTPS) o cookie é sempre Secure; em dev local, onde
+// a API roda em http://localhost, ele continua funcionando sem Secure.
 function cookieSeguro(req) {
-  if (process.env.COOKIE_INSEGURO === '1') return false
-  const host = hostDaRequisicao(req).toLowerCase()
-  return !['localhost', '127.0.0.1', '[::1]', '::1'].includes(host)
+  if (process.env.NODE_ENV === 'production') return true
+  const protocolo = texto(req.headers['x-forwarded-proto'])
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+  return protocolo === 'https'
 }
 
 function definirCookieSessao(req, res, token, maxAgeSegundos) {
