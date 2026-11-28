@@ -24,6 +24,7 @@ import {
   editarEquipamento,
   excluirEquipamento,
   impactosExclusaoEquipamento,
+  slotsSfpDoEquipamento,
 } from '../../utils/racks'
 import './rack.css'
 
@@ -75,8 +76,8 @@ function EquipamentoItem({
           <p>
             {eSwitch
               ? `${equipamento.quantidadePortas} portas` +
-                (equipamento.quantidadeUplink > 0
-                  ? ` + ${equipamento.quantidadeUplink} SFP`
+                (slotsSfpDoEquipamento(equipamento) > 0
+                  ? ` + ${slotsSfpDoEquipamento(equipamento)} slots SFP`
                   : '') +
                 (equipamento.modelo ? ` · ${equipamento.modelo}` : '') +
                 (equipamento.ipGerencia ? ` · ${equipamento.ipGerencia}` : '')
@@ -150,17 +151,22 @@ export default function RackDetalhe({
   const resumo = resumoRack(rack)
 
   function salvarEquipamento(dados) {
-    if (modal?.equipamento) {
-      editarEquipamento(sala.id, rack.id, modal.equipamento.id, dados)
-      onMostrarToast('Equipamento atualizado com sucesso')
-    } else {
-      criarEquipamento(sala.id, rack.id, dados)
+    const salvo = modal?.equipamento
+      ? editarEquipamento(sala.id, rack.id, modal.equipamento.id, dados)
+      : criarEquipamento(sala.id, rack.id, dados)
+    if (!salvo) {
       onMostrarToast(
-        dados.tipo === 'switch'
+        'Não foi possível salvar o equipamento. Verifique os dados e tente novamente.'
+      )
+      return
+    }
+    onMostrarToast(
+      modal?.equipamento
+        ? 'Equipamento atualizado com sucesso'
+        : dados.tipo === 'switch'
           ? 'Switch adicionado com sucesso'
           : 'Patch panel adicionado com sucesso'
-      )
-    }
+    )
     onDadosAlterados()
     setModal(null)
   }

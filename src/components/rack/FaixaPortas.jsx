@@ -1,7 +1,7 @@
 // Faixa visual de portas:
-// - modo "switch": duas fileiras (ímpares em cima, pares embaixo), portas
-//   SFP/uplink separadas à direita pela divisória tracejada, rótulos de
-//   dispositivo acima e abaixo, ligados à porta por uma linha fina.
+// - modo "switch": duas fileiras RJ45 (ímpares em cima, pares embaixo) e,
+//   quando existem, uma fileira à parte para os slots SFP (com ícone e rótulo
+//   próprios), rótulos de dispositivo ligados à porta por uma linha fina.
 // - modo "patch_panel": uma única fileira horizontal (quebra em duas quando
 //   há mais de 26 portas), rótulos acima das portas conectadas.
 //
@@ -11,6 +11,7 @@
 
 import { Fragment, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import Porta from './Porta'
+import { SfpIcon } from '../icons'
 import { calcularEstadoPorta } from '../../utils/racks'
 import { estadoPortaInfo } from './opcoes'
 
@@ -63,22 +64,19 @@ const FaixaPortas = forwardRef(function FaixaPortas(
       const sfps = portas.filter((p) => p.sfp)
       const impares = comuns.filter((p) => p.numero % 2 === 1)
       const pares = comuns.filter((p) => p.numero % 2 === 0)
-      const sfpCima = sfps.filter((_, i) => i % 2 === 0)
-      const sfpBaixo = sfps.filter((_, i) => i % 2 === 1)
-      return {
-        fileiras: [
-          {
-            portas: [...impares, ...sfpCima],
-            sepIndex: sfpCima.length > 0 ? impares.length : -1,
-            rotulosBaixo: false,
-          },
-          {
-            portas: [...pares, ...sfpBaixo],
-            sepIndex: sfpBaixo.length > 0 ? pares.length : -1,
-            rotulosBaixo: true,
-          },
-        ],
+      const fileiras = [
+        { portas: impares, sepIndex: -1, rotulosBaixo: false, sfp: false },
+        { portas: pares, sepIndex: -1, rotulosBaixo: true, sfp: false },
+      ]
+      if (sfps.length > 0) {
+        fileiras.push({
+          portas: sfps,
+          sepIndex: -1,
+          rotulosBaixo: false,
+          sfp: true,
+        })
       }
+      return { fileiras }
     }
     const ordenadas = [...portas].sort((a, b) => a.numero - b.numero)
     if (ordenadas.length > LIMITE_UNICA_FILEIRA) {
@@ -244,6 +242,12 @@ const FaixaPortas = forwardRef(function FaixaPortas(
       >
         {estrutura.fileiras.map((fileira, fi) => (
           <Fragment key={fi}>
+            {fileira.sfp && (
+              <p className="faixa-grupo-titulo">
+                <SfpIcon size={14} />
+                Slots SFP
+              </p>
+            )}
             {!fileira.rotulosBaixo && (
               <div className="faixa-fileira">
                 {renderCelulas(fileira, true, false)}

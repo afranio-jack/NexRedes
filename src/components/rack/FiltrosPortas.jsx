@@ -10,13 +10,15 @@ export default function FiltrosPortas({
   busca,
   onBusca,
   onLimpar,
+  ocultar = [],
 }) {
   const algoAtivo = filtro !== 'todas' || busca.trim() !== ''
+  const filtros = FILTROS_RAPIDOS.filter((item) => !ocultar.includes(item.id))
 
   return (
     <div className="filtros-portas">
       <div className="filtros-chips" role="group" aria-label="Filtros rápidos">
-        {FILTROS_RAPIDOS.map((item) => (
+        {filtros.map((item) => (
           <button
             key={item.id}
             type="button"

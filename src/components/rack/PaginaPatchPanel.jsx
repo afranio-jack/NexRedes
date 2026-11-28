@@ -113,7 +113,7 @@ export default function PaginaPatchPanel({
       livres: contagensEstado.livre || 0,
       com_falha: (contagensEstado.critica || 0) + (contagensEstado.atencao || 0),
       reservadas: contagensEstado.bloqueada || 0,
-      uplink: todasPortas.filter((p) => p.uplink?.ativo || p.sfp).length,
+      uplink: todasPortas.filter((p) => p.sfp && p.vinculo).length,
     }),
     [todasPortas, contagensEstado]
   )
@@ -523,6 +523,7 @@ export default function PaginaPatchPanel({
           onFiltro={setFiltro}
           busca={busca}
           onBusca={setBusca}
+          ocultar={['uplink']}
           onLimpar={() => {
             setFiltro('todas')
             setBusca('')

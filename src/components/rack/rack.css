@@ -562,8 +562,49 @@
   box-shadow: none;
 }
 
+/* Slots SFP ficam numa fileira separada, com ícone e rótulo próprios */
+.faixa-grupo-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 4px;
+  color: #6d28d9;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .porta-visual.porta-sfp {
   border-radius: 999px;
+}
+
+.porta-visual.porta-sfp .porta-numero {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: max(9px, calc(var(--porta-tam, 46px) * 0.19));
+}
+
+.painel-lista-dados {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+}
+
+.painel-lista-dados > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.painel-lista-dados dt {
+  color: #6b7280;
+}
+
+.painel-lista-dados dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
 }
 
 .porta-estado-icone {

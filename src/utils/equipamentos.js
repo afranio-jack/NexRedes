@@ -142,7 +142,8 @@ export function montarInventario(salas) {
           ip: equipamento.ipGerencia || '',
           mac: equipamento.mac || '',
           quantidadePortas: equipamento.quantidadePortas || 0,
-          quantidadeUplink: equipamento.quantidadeUplink || 0,
+          quantidadeSlotsSfp:
+            equipamento.quantidadeSlotsSfp ?? equipamento.quantidadeUplink ?? 0,
           categoriaCaboPadrao: equipamento.categoriaCaboPadrao || '',
           posicaoU: equipamento.posicaoU || null,
           alturaU: null,
@@ -329,7 +330,8 @@ export function duplicarEquipamentoRack(salaId, rackId, equipamentoId) {
     nome: `${equipamento.nome || 'Equipamento'} (cópia)`,
     modelo: equipamento.modelo,
     quantidadePortas: equipamento.quantidadePortas,
-    quantidadeUplink: equipamento.quantidadeUplink || 0,
+    quantidadeSlotsSfp:
+      equipamento.quantidadeSlotsSfp ?? equipamento.quantidadeUplink ?? 0,
     posicaoU: posicao,
     ipGerencia: equipamento.ipGerencia,
     categoriaCaboPadrao: equipamento.categoriaCaboPadrao,

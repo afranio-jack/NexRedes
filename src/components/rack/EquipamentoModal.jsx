@@ -9,17 +9,21 @@ import ConfirmDialog from '../sala/ConfirmDialog'
 import {
   PORTAS_SWITCH,
   PORTAS_PATCH_PANEL,
-  QTD_UPLINK,
+  opcoesQuantidadeSlotsSfp,
   CATEGORIAS_CABO,
 } from './opcoes'
-import { validarEquipamento } from '../../utils/racks'
+import {
+  portasRemovidasAoRedimensionar,
+  resumoPerdasReducao,
+  validarEquipamento,
+} from '../../utils/racks'
 import '../sala/SalaModal.css'
 import './rack.css'
 
 // Presets de portas; devolve 'custom' quando a quantidade atual não é preset
 function presetDePortas(quantidade, presets) {
   const valor = String(quantidade)
-  return presets.some((p) => p.id === valor) ? valor : 'custom'
+  return presets.some((p) => p.valor === valor) ? valor : 'custom'
 }
 
 function estadoInicial(tipo, equipamento, rack) {
@@ -34,9 +38,9 @@ function estadoInicial(tipo, equipamento, rack) {
     return {
       nome: '',
       modelo: '',
-      presetPortas: presets[1].id, // 16 para switch, 24 para patch panel
+      presetPortas: presets[1].valor, // 16 para switch, 24 para patch panel
       quantidadePortas: '',
-      quantidadeUplink: '2',
+      quantidadeSlotsSfp: '2',
       posicaoU: String(Math.min(sugerida, rack.alturaU)),
       ipGerencia: '',
       categoriaCaboPadrao: CATEGORIAS_CABO[1] || 'Cat6',
@@ -48,7 +52,10 @@ function estadoInicial(tipo, equipamento, rack) {
     modelo: equipamento.modelo || '',
     presetPortas: presetDePortas(equipamento.quantidadePortas, presets),
     quantidadePortas: String(equipamento.quantidadePortas || ''),
-    quantidadeUplink: String(equipamento.quantidadeUplink || 0),
+    // Nome antigo (quantidadeUplink) ainda pode existir em equipamentos salvos.
+    quantidadeSlotsSfp: String(
+      equipamento.quantidadeSlotsSfp ?? equipamento.quantidadeUplink ?? 0
+    ),
     posicaoU: String(equipamento.posicaoU || ''),
     ipGerencia: equipamento.ipGerencia || '',
     categoriaCaboPadrao: equipamento.categoriaCaboPadrao || 'Cat6',
@@ -73,6 +80,7 @@ export default function EquipamentoModal({
   const [erros, setErros] = useState({})
   const [sujo, setSujo] = useState(false)
   const [confirmarDescarte, setConfirmarDescarte] = useState(false)
+  const [reducao, setReducao] = useState(null) // { dados, perdas }
 
   function atualizar(chave, valor) {
     setSujo(true)
@@ -90,7 +98,7 @@ export default function EquipamentoModal({
     const scrollAnterior = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     function aoTeclar(event) {
-      if (event.key === 'Escape' && !confirmarDescarte) {
+      if (event.key === 'Escape' && !confirmarDescarte && !reducao) {
         event.preventDefault()
         pedirParaFechar()
       }
@@ -108,26 +116,33 @@ export default function EquipamentoModal({
       tipo,
       nome: form.nome,
       modelo: form.modelo,
-      quantidadePortas:
+      // Select devolve texto: converter para número antes de salvar/gerar.
+      quantidadePortas: Number(
         form.presetPortas === 'custom'
-          ? Number(form.quantidadePortas)
-          : Number(form.presetPortas),
-      quantidadeUplink: eSwitch ? Number(form.quantidadeUplink) : 0,
+          ? form.quantidadePortas
+          : form.presetPortas
+      ),
+      quantidadeSlotsSfp: eSwitch ? Number(form.quantidadeSlotsSfp) : 0,
       posicaoU: Number(form.posicaoU),
       ipGerencia: form.ipGerencia,
       categoriaCaboPadrao: eSwitch ? '' : form.categoriaCaboPadrao,
       observacoes: form.observacoes,
     }
     const validacao = validarEquipamento(dados, rack, equipamento?.id)
-    const validacaoForm = {
-      ...validacao,
-      ...(form.presetPortas === 'custom' && validacao.quantidadePortas
-        ? { quantidadePortas: validacao.quantidadePortas }
-        : {}),
+    setErros(validacao)
+    if (Object.keys(validacao).length > 0) return
+
+    if (equipamento) {
+      const removidas = portasRemovidasAoRedimensionar(equipamento, dados)
+      const perdas = resumoPerdasReducao(
+        removidas,
+        equipamento.categoriaCaboPadrao || ''
+      )
+      if (perdas.comDados > 0) {
+        setReducao({ dados, perdas })
+        return
+      }
     }
-    if (form.presetPortas !== 'custom') delete validacaoForm.quantidadePortas
-    setErros(validacaoForm)
-    if (Object.keys(validacaoForm).length > 0) return
     onSalvar(dados)
   }
 
@@ -254,15 +269,12 @@ export default function EquipamentoModal({
               )}
               {eSwitch && (
                 <CampoSelect
-                  chave="quantidadeUplink"
-                  label="Portas de uplink/SFP"
-                  valor={form.quantidadeUplink}
-                  opcoes={QTD_UPLINK.map((qtd) => ({
-                    valor: String(qtd),
-                    label: `${qtd} ${qtd === 1 ? 'porta' : 'portas'}`,
-                  }))}
-                  erro={erros.quantidadeUplink}
-                  aoAlterar={(valor) => atualizar('quantidadeUplink', valor)}
+                  chave="quantidadeSlotsSfp"
+                  label="Slots SFP"
+                  valor={form.quantidadeSlotsSfp}
+                  opcoes={opcoesQuantidadeSlotsSfp(form.quantidadeSlotsSfp)}
+                  erro={erros.quantidadeSlotsSfp}
+                  aoAlterar={(valor) => atualizar('quantidadeSlotsSfp', valor)}
                 />
               )}
               {!eSwitch && (
@@ -331,6 +343,22 @@ export default function EquipamentoModal({
           </footer>
         </form>
       </div>
+
+      {reducao && (
+        <ConfirmDialog
+          titulo="Reduzir portas e slots SFP?"
+          texto={`Ao salvar, ${reducao.perdas.total} item(ns) serão removidos. ${reducao.perdas.comDados} contêm dados: ${reducao.perdas.vinculos} vínculo(s), ${reducao.perdas.modulos} módulo(s) SFP e ${reducao.perdas.pontos} ponto(s) de rede (${reducao.perdas.descricoes.join(', ')}). Esses dados serão perdidos; as demais portas mantêm seus ids e vínculos.`}
+          confirmarLabel="Reduzir e salvar"
+          cancelarLabel="Cancelar"
+          perigo
+          onConfirmar={() => {
+            const dados = { ...reducao.dados, confirmarReducao: true }
+            setReducao(null)
+            onSalvar(dados)
+          }}
+          onCancelar={() => setReducao(null)}
+        />
+      )}
 
       {confirmarDescarte && (
         <ConfirmDialog

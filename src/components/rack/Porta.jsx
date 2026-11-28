@@ -5,6 +5,7 @@
 // avisam a página para espelhar o destaque no hover/foco.
 
 import { useRef, useState } from 'react'
+import { SfpIcon } from '../icons'
 
 export default function Porta({
   porta,
@@ -51,7 +52,7 @@ export default function Porta({
   const linhas =
     linhasTooltip ||
     [
-      `Porta ${numero}${porta.sfp ? ' (SFP)' : ''}${
+      `${porta.sfp ? `Slot SFP ${numero}` : `Porta ${numero}`}${
         porta.lado ? ` — ${porta.lado}` : ''
       }`,
       porta.nome || null,
@@ -80,7 +81,13 @@ export default function Porta({
         aria-pressed={selecionada || undefined}
       >
         <span className="porta-numero" aria-hidden="true">
-          {numero}
+          {porta.sfp ? (
+            <>
+              <SfpIcon size={13} /> SFP {numero}
+            </>
+          ) : (
+            numero
+          )}
         </span>
         <span
           className="porta-estado-icone"

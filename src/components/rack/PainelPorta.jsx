@@ -22,6 +22,7 @@ import {
   BoxIcon,
   PencilIcon,
   CheckCircleIcon,
+  SfpIcon,
 } from '../icons'
 import { CampoInput, CampoSelect, CampoTextarea } from '../sala/Campo'
 import ConfirmDialog from '../sala/ConfirmDialog'
@@ -40,6 +41,14 @@ import {
   rotuloVelocidade,
   rotuloPoe,
   rotuloTeste,
+  rotuloPortaCurto,
+  PADROES_SLOT_SFP,
+  VELOCIDADES_MODULO_SFP,
+  TIPOS_MODULO_SFP,
+  CONECTORES_MODULO_SFP,
+  padraoSlotSfpInfo,
+  tipoModuloSfpInfo,
+  velocidadeModuloSfpInfo,
 } from './opcoes'
 import { GRAVIDADES, STATUS_FALHA } from '../sala/opcoes'
 import {
@@ -48,6 +57,7 @@ import {
   buscarPortaVinculada,
   portaEmUso,
 } from '../../utils/racks'
+import { validarModuloSfp } from '../../utils/sfp'
 import { pontoDoPainel } from '../../utils/pontos'
 import { ultimoTesteDe } from '../../utils/testes'
 import { formatarDataRelativa, formatarDataHora } from '../../utils/datas'
@@ -65,6 +75,27 @@ const OPCOES_DISPOSITIVO = [{ valor: '', label: 'Nenhum' }].concat(
 
 function opcoesTeste() {
   return ULTIMOS_TESTES.map((item) => ({ valor: item.id, label: item.label }))
+}
+
+const OPCOES_PADRAO_SFP = PADROES_SLOT_SFP.map((item) => ({
+  valor: item.id,
+  label: item.label,
+}))
+const OPCOES_VELOCIDADE_SFP = VELOCIDADES_MODULO_SFP.map((item) => ({
+  valor: item.id,
+  label: item.label,
+}))
+const OPCOES_TIPO_SFP = TIPOS_MODULO_SFP.map((item) => ({
+  valor: item.id,
+  label: item.label,
+}))
+const OPCOES_CONECTOR_SFP = CONECTORES_MODULO_SFP.map((valor) => ({
+  valor,
+  label: valor,
+}))
+
+function moduloEhFibra(tipo) {
+  return Boolean(tipoModuloSfpInfo(tipo)?.fibra)
 }
 
 function rotuloGravidade(id) {
@@ -104,7 +135,7 @@ function itemPortaVinculada(achado, titulo) {
       titulo,
       icone:
         achado.equipamento.tipo === 'switch' ? SwitchIcon : PatchPanelIcon,
-      rotulo: `${achado.equipamento.nome} / porta ${achado.porta.numero}${lado}`,
+      rotulo: `${achado.equipamento.nome} / ${rotuloPortaCurto(achado.porta)}${lado}`,
       clicavel: {
         equipamentoId: achado.equipamento.id,
         portaId: achado.porta.id,
@@ -143,7 +174,7 @@ function itensDaCadeia(sala, equipamento, porta) {
       {
         titulo: 'Porta do switch',
         icone: SwitchIcon,
-        rotulo: `${equipamento.nome} / porta ${porta.numero}`,
+        rotulo: `${equipamento.nome} / ${rotuloPortaCurto(porta)}`,
       },
       itemCategoria,
     ]
@@ -225,9 +256,9 @@ function ResumoPorta({
     setErroFalha('')
   }
 
-  const rotuloPorta = `Porta ${porta.numero}${
-    porta.sfp ? ' (SFP)' : ''
-  }${porta.lado ? ` (${ROTULO_LADO[porta.lado]})` : ''}`
+  const rotuloPorta = `${porta.sfp ? `Slot SFP ${porta.numero}` : `Porta ${porta.numero}`}${
+    porta.lado ? ` (${ROTULO_LADO[porta.lado]})` : ''
+  }`
 
   return (
     <div className="painel-resumo" hidden={hidden} {...rest}>
@@ -260,7 +291,7 @@ function ResumoPorta({
             onClick={onPedirLiberar}
           >
             <PlugIcon size={15} />
-            Liberar porta
+            {porta.sfp ? 'Liberar slot' : 'Liberar porta'}
           </button>
         )}
       </div>
@@ -284,6 +315,46 @@ function ResumoPorta({
           </button>
         </nav>
       </Secao>
+
+      {porta.sfp && (
+        <Secao titulo="Slot SFP">
+          <dl className="painel-lista-dados">
+            <div>
+              <dt>Padrão do slot</dt>
+              <dd>{padraoSlotSfpInfo(porta.padraoSlot).label}</dd>
+            </div>
+            <div>
+              <dt>Estado</dt>
+              <dd>{porta.modulo?.presente ? 'Com módulo' : 'Vazio'}</dd>
+            </div>
+            {porta.modulo?.presente && (
+              <>
+                <div>
+                  <dt>Tipo do módulo</dt>
+                  <dd>{tipoModuloSfpInfo(porta.modulo.tipo)?.label || '—'}</dd>
+                </div>
+                <div>
+                  <dt>Velocidade</dt>
+                  <dd>
+                    {velocidadeModuloSfpInfo(porta.modulo.velocidade)?.label ||
+                      '—'}
+                  </dd>
+                </div>
+                {moduloEhFibra(porta.modulo.tipo) && (
+                  <div>
+                    <dt>Conector</dt>
+                    <dd>{porta.modulo.conector || '—'}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Alcance (opcional)</dt>
+                  <dd>{porta.modulo.alcance || '—'}</dd>
+                </div>
+              </>
+            )}
+          </dl>
+        </Secao>
+      )}
 
       <Secao titulo="Conexão">
         {temDispositivo ? (
@@ -321,7 +392,7 @@ function ResumoPorta({
               <p className="conexao-detalhe">Ligada por patch cord</p>
             </div>
           </div>
-        ) : porta.uplink?.ativo ? (
+        ) : !porta.sfp && porta.uplink?.ativo ? (
           <div className="conexao-card">
             <span className="conexao-icone" aria-hidden="true">
               <NetworkIcon size={20} />
@@ -338,7 +409,11 @@ function ResumoPorta({
             <span className="conexao-vazia-icone" aria-hidden="true">
               <PlugIcon size={22} />
             </span>
-            <p>Nada conectado nesta porta</p>
+            <p>
+              {porta.sfp
+                ? 'Slot vazio — sem módulo instalado'
+                : 'Nada conectado nesta porta'}
+            </p>
             <button
               type="button"
               className="btn-modal primario"
@@ -672,9 +747,16 @@ function FormIndividual({
     vlansPermitidas: porta.vlansPermitidas || '',
     uplinkAtivo: porta.uplink?.ativo ? 'sim' : 'nao',
     uplinkDestino: porta.uplink?.destino || '',
+    padraoSlot: porta.padraoSlot || 'sfp',
+    moduloPresente: porta.modulo?.presente ? 'sim' : 'nao',
+    moduloTipo: porta.modulo?.tipo || '',
+    moduloVelocidade: porta.modulo?.velocidade || '',
+    moduloConector: porta.modulo?.conector || 'LC',
+    moduloAlcance: porta.modulo?.alcance || '',
     ultimoTeste: porta.ultimoTeste || 'SEM_TESTE',
     observacao: porta.observacao || '',
   }))
+  const [erroSfp, setErroSfp] = useState('')
 
   useEffect(() => {
     onDirty?.(false)
@@ -695,11 +777,33 @@ function FormIndividual({
 
   function atualizar(chave, valor) {
     setForm((atual) => ({ ...atual, [chave]: valor }))
+    setErroSfp('')
     onDirty?.(true)
   }
 
   function aoAplicar(event) {
     event.preventDefault()
+    const modulo = {
+      presente: form.moduloPresente === 'sim',
+      tipo: form.moduloPresente === 'sim' ? form.moduloTipo : '',
+      velocidade: form.moduloPresente === 'sim' ? form.moduloVelocidade : '',
+      conector:
+        form.moduloPresente === 'sim' && moduloEhFibra(form.moduloTipo)
+          ? form.moduloConector
+          : '',
+      alcance: form.moduloPresente === 'sim' ? form.moduloAlcance : '',
+    }
+    if (porta.sfp) {
+      const erro = validarModuloSfp({
+        sfp: true,
+        padraoSlot: form.padraoSlot,
+        modulo,
+      })
+      if (erro) {
+        setErroSfp(erro)
+        return
+      }
+    }
     onAplicar({
       nome: form.nome,
       estado: form.estado,
@@ -724,6 +828,8 @@ function FormIndividual({
         ativo: form.uplinkAtivo === 'sim',
         destino: form.uplinkDestino,
       },
+      padraoSlot: form.padraoSlot,
+      modulo,
       ultimoTeste: form.ultimoTeste,
       observacao: form.observacao,
     })
@@ -881,27 +987,96 @@ function FormIndividual({
         </div>
       </Secao>
 
-      <Secao titulo="Uplink">
-        <div className="painel-grid-2">
-          <CampoSelect
-            chave={`p-${porta.id}-uplink`}
-            label="Uplink / tronco"
-            valor={form.uplinkAtivo}
-            opcoes={[
-              { valor: 'nao', label: 'Não' },
-              { valor: 'sim', label: 'Sim' },
-            ]}
-            aoAlterar={(valor) => atualizar('uplinkAtivo', valor)}
-          />
-          <CampoInput
-            chave={`p-${porta.id}-dest`}
-            label="Para onde"
-            placeholder="ex.: SW-Core-02 / porta 48"
-            valor={form.uplinkDestino}
-            aoAlterar={(valor) => atualizar('uplinkDestino', valor)}
-          />
-        </div>
-      </Secao>
+      {porta.sfp && (
+        <Secao titulo="Slot SFP">
+          <div className="painel-grid-2">
+            <CampoSelect
+              chave={`p-${porta.id}-padrao`}
+              label="Padrão do slot"
+              valor={form.padraoSlot}
+              opcoes={OPCOES_PADRAO_SFP}
+              aoAlterar={(valor) => atualizar('padraoSlot', valor)}
+            />
+            <CampoSelect
+              chave={`p-${porta.id}-modulo`}
+              label="Estado do módulo"
+              valor={form.moduloPresente}
+              opcoes={[
+                { valor: 'nao', label: 'Vazio (sem módulo)' },
+                { valor: 'sim', label: 'Com módulo' },
+              ]}
+              aoAlterar={(valor) => atualizar('moduloPresente', valor)}
+            />
+          </div>
+          {form.moduloPresente === 'sim' && (
+            <div className="painel-grid-2">
+              <CampoSelect
+                chave={`p-${porta.id}-tipo-modulo`}
+                label="Tipo do módulo"
+                valor={form.moduloTipo}
+                opcoes={[{ valor: '', label: '—' }].concat(OPCOES_TIPO_SFP)}
+                aoAlterar={(valor) => atualizar('moduloTipo', valor)}
+              />
+              <CampoSelect
+                chave={`p-${porta.id}-vel-modulo`}
+                label="Velocidade do módulo"
+                valor={form.moduloVelocidade}
+                opcoes={[{ valor: '', label: '—' }].concat(OPCOES_VELOCIDADE_SFP)}
+                aoAlterar={(valor) => atualizar('moduloVelocidade', valor)}
+              />
+              {moduloEhFibra(form.moduloTipo) && (
+                <CampoSelect
+                  chave={`p-${porta.id}-conector-modulo`}
+                  label="Conector"
+                  valor={form.moduloConector}
+                  opcoes={OPCOES_CONECTOR_SFP}
+                  aoAlterar={(valor) => atualizar('moduloConector', valor)}
+                />
+              )}
+              <CampoInput
+                chave={`p-${porta.id}-alcance-modulo`}
+                label="Alcance (opcional)"
+                placeholder="ex.: 10 km"
+                valor={form.moduloAlcance}
+                aoAlterar={(valor) => atualizar('moduloAlcance', valor)}
+              />
+            </div>
+          )}
+          <p className="painel-nota">
+            A velocidade do módulo não pode passar do padrão do slot: SFP aceita
+            até 1 Gbps, SFP+ até 10 Gbps e SFP28 até 25 Gbps.
+          </p>
+          {erroSfp && (
+            <p className="campo-erro" role="alert">
+              {erroSfp}
+            </p>
+          )}
+        </Secao>
+      )}
+
+      {!porta.sfp && (
+        <Secao titulo="Uplink">
+          <div className="painel-grid-2">
+            <CampoSelect
+              chave={`p-${porta.id}-uplink`}
+              label="Uplink / tronco"
+              valor={form.uplinkAtivo}
+              opcoes={[
+                { valor: 'nao', label: 'Não' },
+                { valor: 'sim', label: 'Sim' },
+              ]}
+              aoAlterar={(valor) => atualizar('uplinkAtivo', valor)}
+            />
+            <CampoInput
+              chave={`p-${porta.id}-dest`}
+              label="Para onde"
+              placeholder="ex.: SW-Core-02 / porta 48"
+              valor={form.uplinkDestino}
+              aoAlterar={(valor) => atualizar('uplinkDestino', valor)}
+            />
+          </div>
+        </Secao>
+      )}
 
       <Secao titulo="Certificação">
         <CampoSelect
@@ -1279,8 +1454,10 @@ export default function PainelPorta({
               <div className="painel-cabecalho-linha">
                 <div>
                   <h3 id="porta-painel-titulo">
-                    Porta {portaAtiva.numero}
-                    {portaAtiva.sfp ? ' (SFP)' : ''}
+                    {portaAtiva.sfp && <SfpIcon size={16} />}
+                    {portaAtiva.sfp
+                      ? `Slot SFP ${portaAtiva.numero}`
+                      : `Porta ${portaAtiva.numero}`}
                     {portaAtiva.lado ? ` (${ROTULO_LADO[portaAtiva.lado]})` : ''}
                   </h3>
                   <p>
@@ -1294,8 +1471,8 @@ export default function PainelPorta({
                       type="button"
                       className="painel-nav-seta"
                       onClick={() => irParaPasso(-1)}
-                      aria-label="Porta anterior"
-                      title="Porta anterior"
+                      aria-label={portaAtiva.sfp ? 'Slot anterior' : 'Porta anterior'}
+                      title={portaAtiva.sfp ? 'Slot anterior' : 'Porta anterior'}
                     >
                       <ChevronLeftIcon size={16} />
                     </button>
@@ -1303,8 +1480,8 @@ export default function PainelPorta({
                       type="button"
                       className="painel-nav-seta"
                       onClick={() => irParaPasso(1)}
-                      aria-label="Próxima porta"
-                      title="Próxima porta"
+                      aria-label={portaAtiva.sfp ? 'Próximo slot' : 'Próxima porta'}
+                      title={portaAtiva.sfp ? 'Próximo slot' : 'Próxima porta'}
                     >
                       <ChevronRightIcon size={16} />
                     </button>
@@ -1493,7 +1670,11 @@ export default function PainelPorta({
       {confirmar?.tipo === 'liberar' && (
         <ConfirmDialog
           titulo="Liberar porta?"
-          texto="Isso desfaz a conexão e os vínculos desta porta (dispositivo, ponto de rede, vínculo e uplink). Nome, estado, categoria do cabo, teste e observação são mantidos."
+          texto={
+            portaAtiva.sfp
+              ? 'Isso desfaz o vínculo do slot e remove o módulo instalado. Padrão do slot, teste e observação são mantidos.'
+              : 'Isso desfaz a conexão e os vínculos desta porta (dispositivo, ponto de rede, vínculo e uplink). Nome, estado, categoria do cabo, teste e observação são mantidos.'
+          }
           confirmarLabel="Liberar porta"
           cancelarLabel="Cancelar"
           perigo

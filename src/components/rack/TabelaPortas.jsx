@@ -203,14 +203,17 @@ export default function TabelaPortas({
                     type="checkbox"
                     checked={marcada}
                     onChange={() => onToggleSelecao(porta.id)}
-                    aria-label={`Selecionar porta ${porta.numero}`}
+                    aria-label={`Selecionar ${
+                      porta.sfp
+                        ? `slot SFP ${porta.numero}`
+                        : `porta ${porta.numero}`
+                    }`}
                   />
                 </td>
                 <td className="td-porta">
                   <QuadroEstado estado={estado} />
                   <strong>
-                    {porta.numero}
-                    {porta.sfp ? ' SFP' : ''}
+                    {porta.sfp ? `Slot SFP ${porta.numero}` : porta.numero}
                   </strong>
                 </td>
                 <td>{porta.nome || '—'}</td>

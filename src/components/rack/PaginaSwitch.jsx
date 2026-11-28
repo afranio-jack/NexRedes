@@ -11,6 +11,7 @@ import {
   PatchPanelIcon,
   BoxIcon,
   TagIcon,
+  SfpIcon,
 } from '../icons'
 import Trilha from './Trilha'
 import ResumoPortas from './ResumoPortas'
@@ -35,6 +36,7 @@ import {
   liberarPorta,
   buscarPortaVinculada,
   descricaoVinculo,
+  slotsSfpDoEquipamento,
 } from '../../utils/racks'
 import {
   estadoPortaInfo,
@@ -42,6 +44,10 @@ import {
   rotuloDispositivo,
   rotuloVelocidade,
   rotuloPoe,
+  rotuloPortaCurto,
+  padraoSlotSfpInfo,
+  tipoModuloSfpInfo,
+  velocidadeModuloSfpInfo,
 } from './opcoes'
 import './rack.css'
 
@@ -84,7 +90,8 @@ export default function PaginaSwitch({
       livres: contagensEstado.livre || 0,
       com_falha: (contagensEstado.critica || 0) + (contagensEstado.atencao || 0),
       reservadas: contagensEstado.bloqueada || 0,
-      uplink: portas.filter((p) => p.uplink?.ativo || p.sfp).length,
+      // Só slots SFP com vínculo; slots vazios continuam "Livres".
+      uplink: portas.filter((p) => p.sfp && p.vinculo).length,
     }),
     [portas, contagensEstado]
   )
@@ -114,7 +121,11 @@ export default function PaginaSwitch({
   const passos = useMemo(
     () =>
       [...portas]
-        .sort((a, b) => a.numero - b.numero)
+        .sort(
+          (a, b) =>
+            Number(Boolean(a.sfp)) - Number(Boolean(b.sfp)) ||
+            a.numero - b.numero
+        )
         .map((porta) => [porta.id]),
     [portas]
   )
@@ -190,7 +201,13 @@ export default function PaginaSwitch({
   }
 
   function aoSalvarIndividual(porta, dados) {
-    salvarPorta(sala.id, equipamento.id, porta.id, dados)
+    const salvo = salvarPorta(sala.id, equipamento.id, porta.id, dados)
+    if (!salvo) {
+      onMostrarToast(
+        'Módulo SFP incompatível com o padrão do slot: velocidade não permitida'
+      )
+      return
+    }
     // Se a porta perdeu o vínculo com um ponto estruturado, o ponto é
     // atualizado (o lado correspondente fica "não definido")
     sincronizarPontoDaPorta(sala.id, equipamento.id, porta.id)
@@ -225,7 +242,7 @@ export default function PaginaSwitch({
     liberarPorta(sala.id, equipamento.id, porta.id)
     sincronizarPontoDaPorta(sala.id, equipamento.id, porta.id)
     onDadosAlterados()
-    onMostrarToast('Porta liberada')
+    onMostrarToast(porta.sfp ? 'Slot SFP liberado' : 'Porta liberada')
   }
 
   function rotuloDaPorta(porta) {
@@ -244,8 +261,24 @@ export default function PaginaSwitch({
         return {
           Icone: PatchPanelIcon,
           nome: achado.equipamento.nome,
-          title: `Vinculada a ${achado.equipamento.nome} / porta ${achado.porta.numero}`,
+          title: `Vinculada a ${achado.equipamento.nome} / ${rotuloPortaCurto(achado.porta)}`,
         }
+      }
+    }
+    if (porta.sfp) {
+      if (porta.modulo?.presente) {
+        const tipo = tipoModuloSfpInfo(porta.modulo.tipo)?.label || 'Módulo'
+        const vel = velocidadeModuloSfpInfo(porta.modulo.velocidade)?.label || ''
+        return {
+          Icone: SfpIcon,
+          nome: `Slot SFP ${porta.numero}`,
+          title: `Slot SFP ${porta.numero}: ${tipo}${vel ? ` · ${vel}` : ''}`,
+        }
+      }
+      return {
+        Icone: SfpIcon,
+        nome: `Slot SFP ${porta.numero}`,
+        title: `Slot SFP ${porta.numero}: vazio`,
       }
     }
     if (porta.uplink?.ativo) {
@@ -260,7 +293,19 @@ export default function PaginaSwitch({
 
   function linhasTooltip(porta) {
     const info = estadoPortaInfo(calcularEstadoPorta(porta, falhas))
-    const linhas = [`Porta ${porta.numero}${porta.sfp ? ' (SFP)' : ''}`]
+    const linhas = [rotuloPortaCurto(porta)]
+    if (porta.sfp) {
+      linhas.push(`Padrão do slot: ${padraoSlotSfpInfo(porta.padraoSlot).label}`)
+      linhas.push(
+        porta.modulo?.presente
+          ? `Módulo: ${tipoModuloSfpInfo(porta.modulo.tipo)?.label || '—'}${
+              porta.modulo.velocidade
+                ? ` · ${velocidadeModuloSfpInfo(porta.modulo.velocidade)?.label || porta.modulo.velocidade}`
+                : ''
+            }`
+          : 'Módulo: vazio'
+      )
+    }
     if (porta.nome) linhas.push(porta.nome)
     const disp = porta.dispositivoConectado
     if (disp?.tipo || (disp?.nome || '').trim()) {
@@ -314,9 +359,9 @@ export default function PaginaSwitch({
         <div className="rack-cabecalho-titulos">
           <h2>{equipamento.nome}</h2>
           <p>
-            Switch · {equipamento.quantidadePortas} portas
-            {equipamento.quantidadeUplink > 0
-              ? ` + ${equipamento.quantidadeUplink} SFP`
+            Switch · {equipamento.quantidadePortas} portas RJ45
+            {slotsSfpDoEquipamento(equipamento) > 0
+              ? ` + ${slotsSfpDoEquipamento(equipamento)} slots SFP`
               : ''}
             {equipamento.modelo ? ` · ${equipamento.modelo}` : ''}
             {equipamento.ipGerencia ? ` · IP ${equipamento.ipGerencia}` : ''} ·
