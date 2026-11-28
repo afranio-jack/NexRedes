@@ -6,7 +6,12 @@ import Success from './components/Success'
 import Logo from './components/Logo'
 import NaoEncontrada from './components/NaoEncontrada'
 import Dashboard from './components/Dashboard'
-import { rotaConhecida } from './utils/rotas'
+import {
+  rotaConhecida,
+  rotaDeAcesso,
+  caminhoDaRotaDeAcesso,
+  substituirRota,
+} from './utils/rotas'
 import { iniciarSessao } from './utils/sessao'
 import { encerrarSessaoRemota, restaurarSessao } from './utils/storage'
 
@@ -14,10 +19,14 @@ export default function App() {
   const [rotaInexistente, setRotaInexistente] = useState(
     () => !rotaConhecida(window.location.pathname)
   )
-  const [view, setView] = useState('login')
+  const [view, setView] = useState(
+    () => rotaDeAcesso(window.location.pathname) ?? 'login'
+  )
   const [loggedUser, setLoggedUser] = useState(null)
   const [notice, setNotice] = useState('')
   const [restaurando, setRestaurando] = useState(true)
+  // Rota interna aberta sem sessão: o login volta para ela ao terminar.
+  const [destinoPosLogin, setDestinoPosLogin] = useState(null)
 
   useEffect(() => {
     let ativo = true
@@ -27,12 +36,17 @@ export default function App() {
       .then((user) => {
         if (!ativo) return
         setLoggedUser(user)
+        // Já autenticado em "/entrar" ou "/criar-conta": vai para a home.
+        if (rotaDeAcesso(window.location.pathname)) substituirRota('/')
+        setDestinoPosLogin(null)
         setView('dashboard')
       })
       .catch(() => {
         if (!ativo) return
         setLoggedUser(null)
-        setView('login')
+        const acesso = rotaDeAcesso(window.location.pathname)
+        setView(acesso ?? 'login')
+        if (!acesso) setDestinoPosLogin(window.location.pathname)
       })
       .finally(() => {
         if (ativo) setRestaurando(false)
@@ -46,8 +60,10 @@ export default function App() {
   // caso a interface volta para "Entrar" sem esperar o próximo clique.
   useEffect(() => {
     function aoExpirarSessao() {
+      const caminho = window.location.pathname
       setLoggedUser(null)
       setNotice('Sua sessão expirou. Entre novamente.')
+      setDestinoPosLogin(rotaDeAcesso(caminho) ? null : caminho)
       setView('login')
     }
     window.addEventListener('nexredes:sessao-expirada', aoExpirarSessao)
@@ -61,9 +77,18 @@ export default function App() {
     await encerrarSessaoRemota()
     setLoggedUser(null)
     setNotice('')
+    setDestinoPosLogin(null)
     setView('login')
     // Ao encerrar a sessão, volta para a home (a rota da sessão não persiste)
-    window.history.replaceState(null, '', '/')
+    substituirRota('/')
+  }
+
+  // Troca entre Entrar/Criar conta/Recuperação mantendo a URL coerente com a
+  // tela exibida; o destino original do deep link fica guardado no estado.
+  function irParaAcesso(vista) {
+    setNotice('')
+    substituirRota(caminhoDaRotaDeAcesso(vista))
+    setView(vista)
   }
 
   function voltarDaRotaInexistente() {
@@ -123,32 +148,32 @@ export default function App() {
               setLoggedUser(user)
               setView('success')
             }}
-            onGoToSignup={() => {
-              setNotice('')
-              setView('signup')
-            }}
-            onGoToForgot={() => {
-              setNotice('')
-              setView('forgot')
-            }}
+            onGoToSignup={() => irParaAcesso('signup')}
+            onGoToForgot={() => irParaAcesso('forgot')}
           />
         )}
         {view === 'signup' && (
           <Signup
             onCreated={() => {
+              substituirRota(caminhoDaRotaDeAcesso('login'))
               setNotice('Conta criada com sucesso! Faça login.')
               setView('login')
             }}
-            onGoToLogin={() => setView('login')}
+            onGoToLogin={() => irParaAcesso('login')}
           />
         )}
         {view === 'forgot' && (
-          <ForgotPassword onBackToLogin={() => setView('login')} />
+          <ForgotPassword onBackToLogin={() => irParaAcesso('login')} />
         )}
         {view === 'success' && loggedUser && (
           <Success
             user={loggedUser}
-            onFinish={() => setView('dashboard')}
+            onFinish={() => {
+              const destino = destinoPosLogin || '/'
+              setDestinoPosLogin(null)
+              substituirRota(destino)
+              setView('dashboard')
+            }}
           />
         )}
       </div>
