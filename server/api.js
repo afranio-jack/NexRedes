@@ -229,7 +229,7 @@ async function criarSessao(req, usuarioId) {
 // ---------------------------------------------------------------------------
 
 async function autenticacao(req, res, caminho, url) {
-  if (caminho === '/api/auth/signup' && req.method === 'POST') {
+  if ((caminho === '/api/auth/signup' || caminho === '/api/auth/register') && req.method === 'POST') {
     limitar(`signup:ip:${ipDaRequisicao(req)}`, 5, 60 * 60 * 1000)
     const corpo = await lerCorpo(req)
     const nome = texto(corpo.nome ?? corpo.name)

@@ -85,6 +85,8 @@ export default function Signup({ onCreated, onGoToLogin }) {
       <h1>Criar conta</h1>
       <p className="subtitle">Preencha os dados para se cadastrar</p>
 
+      {errors.form && <p className="form-error">{errors.form}</p>}
+
       <div className="field">
         <label htmlFor="name">Nome</label>
         <input
@@ -157,8 +159,8 @@ export default function Signup({ onCreated, onGoToLogin }) {
         )}
       </div>
 
-      <button type="submit" className="btn-primary">
-        Criar conta
+      <button type="submit" className="btn-primary" disabled={enviando}>
+        {enviando ? 'Criando conta…' : 'Criar conta'}
       </button>
 
       <p className="switch-text">

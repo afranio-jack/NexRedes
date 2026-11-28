@@ -55,11 +55,12 @@ export function connectionString() {
 export function obterPool() {
   if (globalThis.__nexredesPool) return globalThis.__nexredesPool
   const url = connectionString()
+  const serverless = Boolean(process.env.VERCEL)
   const pool = new Pool({
     connectionString: url,
     ssl: /sslmode=disable/i.test(url) ? false : { rejectUnauthorized: false },
-    max: 10,
-    idleTimeoutMillis: 30_000,
+    max: serverless ? 1 : 10,
+    idleTimeoutMillis: serverless ? 5_000 : 30_000,
     connectionTimeoutMillis: 15_000,
   })
   pool.on('error', (erro) => {
