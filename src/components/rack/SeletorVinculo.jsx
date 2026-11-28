@@ -204,20 +204,22 @@ export function GradePortasVinculo({
 
 // ---------- Seletor em duas etapas (equipamento → porta) ----------
 
+// Slots SFP nunca entram como destino do patch panel (a frente liga apenas
+// a portas RJ45 do switch).
+function portasAlvoDoEquipamento(equipamento) {
+  return equipamento.tipo === 'patch_panel'
+    ? portasComuns(equipamento)
+    : (equipamento.portas || []).filter((porta) => !porta.sfp)
+}
+
 function contarLivres(equipamento, estaLivre) {
-  const lista =
-    equipamento.tipo === 'patch_panel'
-      ? portasComuns(equipamento)
-      : equipamento.portas || []
-  return lista.filter((porta) => estaLivre(porta)).length
+  return portasAlvoDoEquipamento(equipamento).filter((porta) =>
+    estaLivre(porta)
+  ).length
 }
 
 function totalPortas(equipamento) {
-  const lista =
-    equipamento.tipo === 'patch_panel'
-      ? portasComuns(equipamento)
-      : equipamento.portas || []
-  return lista.length
+  return portasAlvoDoEquipamento(equipamento).length
 }
 
 export default function SeletorVinculo({
@@ -265,15 +267,9 @@ export default function SeletorVinculo({
 
   const portasAlvo = useMemo(() => {
     if (!equipamentoAlvo) return []
-    const lista =
-      equipamentoAlvo.tipo === 'patch_panel'
-        ? portasComuns(equipamentoAlvo)
-        // Slots SFP têm numeração própria e ficam depois das portas RJ45.
-        : [...(equipamentoAlvo.portas || [])].sort(
-            (a, b) =>
-              Number(Boolean(a.sfp)) - Number(Boolean(b.sfp)) ||
-              a.numero - b.numero
-          )
+    const lista = portasAlvoDoEquipamento(equipamentoAlvo).sort(
+      (a, b) => a.numero - b.numero
+    )
     return lista
   }, [equipamentoAlvo])
 

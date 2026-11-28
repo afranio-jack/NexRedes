@@ -2407,3 +2407,343 @@ button.cadeia-item.clicavel:hover {
     justify-content: flex-end;
   }
 }
+
+/* ---------- Painel exclusivo do slot SFP ---------- */
+
+.painel-sfp {
+  width: min(420px, 100vw);
+  border-radius: 14px 0 0 14px;
+}
+
+.painel-sfp-cabecalho {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.painel-sfp-cabecalho h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #2563eb;
+}
+
+.painel-sfp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.painel-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 999px;
+  background: #f9fafb;
+  color: #374151;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.painel-badge-status {
+  background: #fff;
+}
+
+.painel-sfp-acoes {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.painel-sfp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.painel-sfp-form .painel-secao h4 {
+  color: #2563eb;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.painel-toggle {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+.painel-toggle button {
+  flex: 1;
+  height: 36px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #374151;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.painel-toggle button.ativo {
+  border-color: #7c3aed;
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.painel-conexao-vazio,
+.painel-conexao-card,
+.painel-lista-destinos,
+.painel-confirmar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.painel-conexao-vazio p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.painel-conexao-card strong {
+  color: #1f2937;
+  font-size: 13px;
+}
+
+.painel-conexao-acoes,
+.painel-confirmar-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.painel-conexao-acoes .btn-modal.perigo,
+.btn-modal.perigo {
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+
+.painel-busca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  color: #6b7280;
+}
+
+.painel-busca input {
+  width: 100%;
+  height: 36px;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 13px;
+}
+
+.painel-destino-grupo {
+  width: 100%;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.painel-destino-cabecalho {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  background: #f9fafb;
+  color: #2563eb;
+  text-align: left;
+  cursor: pointer;
+}
+
+.painel-destino-cabecalho:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.painel-destino-cabecalho small {
+  display: block;
+  margin-top: 2px;
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.painel-destino-opcoes {
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  gap: 4px;
+}
+
+.painel-destino-opcao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  background: #fff;
+  color: #374151;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.painel-destino-opcao:hover:not(:disabled) {
+  border-color: #7c3aed;
+  background: #f5f3ff;
+}
+
+.painel-destino-opcao:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.painel-vazio-destinos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.painel-vazio-destinos p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.painel-confirmar {
+  border-color: #c4b5fd;
+  background: #f5f3ff;
+}
+
+.painel-confirmar p {
+  margin: 0;
+  color: #4c1d95;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.painel-ultimo-teste {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.teste-sem {
+  color: #6b7280;
+}
+
+.teste-PASS {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.teste-FAIL {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+@media (max-width: 520px) {
+  .painel-sfp {
+    width: 100vw;
+    border-radius: 0;
+  }
+}
+
+/* ---------- Seletor de ponto de rede estruturado ---------- */
+
+.seletor-ponto {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.seletor-ponto-busca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  color: #6b7280;
+}
+
+.seletor-ponto-busca input {
+  width: 100%;
+  height: 36px;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 13px;
+}
+
+.seletor-ponto-cartao {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #c4b5fd;
+  border-radius: 10px;
+  background: #f5f3ff;
+  color: #6d28d9;
+}
+
+.seletor-ponto-cartao strong {
+  display: block;
+  color: #1f2937;
+  font-size: 13px;
+}
+
+.seletor-ponto-cartao span {
+  display: block;
+  margin-top: 2px;
+  color: #6b7280;
+  font-size: 11.5px;
+}
+
+.seletor-ponto-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.seletor-ponto-vazio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border: 1px dashed #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.seletor-ponto-vazio p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 12.5px;
+}

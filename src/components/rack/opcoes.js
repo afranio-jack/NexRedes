@@ -237,5 +237,5 @@ export const FILTROS_RAPIDOS = [
   { id: 'livres', label: 'Livres' },
   { id: 'com_falha', label: 'Com falha' },
   { id: 'reservadas', label: 'Reservadas' },
-  { id: 'uplink', label: 'SFP vinculado' },
+  { id: 'uplink', label: 'SFP conectado' },
 ]

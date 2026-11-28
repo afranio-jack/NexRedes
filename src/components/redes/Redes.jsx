@@ -124,7 +124,7 @@ export default function Redes({
       </div>
 
       {subaba === 'pontos' &&
-        (pontoId ? (
+        (pontoId && pontoId !== 'novo' ? (
           <PontoDetalhe
             salas={salas}
             pontoId={pontoId}
@@ -146,6 +146,7 @@ export default function Redes({
             onTestesAlterados={atualizarTestes}
             onAbrirPainel={setPainelPontoId}
             onGerarEtiquetasLote={onGerarEtiquetasLote}
+            abrirNovo={pontoId === 'novo'}
           />
         ))}
 
