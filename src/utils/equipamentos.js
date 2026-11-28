@@ -7,11 +7,10 @@
 import { carregarSalas, salvarSalas } from './salas'
 import { agoraISO } from './datas'
 import { calcularEstadoPorta, criarEquipamento } from './racks'
+import { novoId } from './ids'
 
-function criarIdItem(prefixo) {
-  return `${prefixo}-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`
+function criarIdItem() {
+  return novoId()
 }
 
 function texto(valor) {

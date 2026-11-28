@@ -1,56 +1,63 @@
-// Sessão do usuário logado — equivalente local do token/sessão do servidor.
-// O marcador fica em sessionStorage (por aba): dois logins em abas diferentes
-// ficam isolados entre si. A camada de dados deriva SEMPRE o dono daqui —
-// componentes nunca passam user_id (o valor enviado pelo front não é confiável).
+// Sessão do usuário logado no navegador.
 //
-// Trocar por backend = trocar só essa camada (token real no lugar do marcador).
-
-import { getUsers } from './storage'
+// A autorização de verdade fica no servidor: o token aleatório vive em um
+// cookie httpOnly (o JavaScript não o lê) e cada requisição é validada contra
+// a tabela `sessoes`. Aqui guardamos apenas um marcador com o nome de usuário
+// em sessionStorage, usado pela interface para não piscar a tela de login e
+// para as camadas de dados continuarem síncronas. O marcador nunca é aceito
+// pelo servidor como prova de identidade.
 
 const SESSAO_KEY = 'nexredes_sessao'
 
 export function iniciarSessao(username) {
-  sessionStorage.setItem(
-    SESSAO_KEY,
-    JSON.stringify({ username: (username || '').toLowerCase() })
-  )
+  try {
+    sessionStorage.setItem(
+      SESSAO_KEY,
+      JSON.stringify({ username: (username || '').toLowerCase() })
+    )
+  } catch {
+    // Sessão indisponível (modo privado restrito): a API ainda funciona pelo
+    // cookie; o marcador é só uma otimização visual.
+  }
 }
 
 export function encerrarSessao() {
-  sessionStorage.removeItem(SESSAO_KEY)
+  try {
+    sessionStorage.removeItem(SESSAO_KEY)
+  } catch {
+    // Sem sessionStorage: nada a limpar.
+  }
 }
 
-// Nome de usuário normalizado da sessão válida, ou null se não houver.
-// Só é válida se o usuário ainda existir (equivalente a validar o token).
 export function usuarioDaSessao() {
   try {
     const bruto = sessionStorage.getItem(SESSAO_KEY)
     if (!bruto) return null
     const sessao = JSON.parse(bruto)
     const username = (sessao?.username || '').toLowerCase()
-    if (!username) return null
-    const existe = getUsers().some((user) => user.username === username)
-    return existe ? username : null
+    return username || null
   } catch {
     return null
   }
 }
 
-// Chave de storage exclusiva do usuário indicado (isolamento por dono).
+export function sessaoAtiva() {
+  return Boolean(usuarioDaSessao())
+}
+
+// Mantidas para compatibilidade com as camadas de dados e migracao.js.
 export function chaveParaUsuario(base, username) {
   return `${base}:${(username || '').toLowerCase()}`
 }
 
-// Chave de storage exclusiva do usuário logado, ou null sem sessão.
 export function chaveDeUsuario(base) {
   const usuario = usuarioDaSessao()
   return usuario ? chaveParaUsuario(base, usuario) : null
 }
 
-// Carimba o dono no registro (nível superior) — equivalente ao user_id da
-// tabela. Listas recebem o carimbo em cada item; objetos, no próprio objeto.
-// Entidades filhas (racks, portas, pontos, falhas) herdam o dono do pai —
-// vivem dentro do registro da sala e nunca são consultadas fora dele.
+// Carimba o dono no registro (nível superior). Listas recebem o carimbo em
+// cada item; objetos, no próprio objeto. O servidor reaplica o isolamento e
+// ignora este campo.
 export function carimbarDono(dados, usuario) {
   if (Array.isArray(dados)) {
     return dados.map((item) => ({ ...item, usuario }))

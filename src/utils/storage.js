@@ -1,62 +1,69 @@
-const STORAGE_KEY = 'nexredes_users'
+// Contas de usuário no Neon, via API. A senha é hasheada no servidor; o
+// navegador recebe apenas o cookie de sessão httpOnly.
+import { api, apiComQuery } from './api'
+import { encerrarSessao, iniciarSessao } from './sessao'
+import { carregarDadosDoNeon, limparCache } from './neon-store'
 
-export function getUsers() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const users = raw ? JSON.parse(raw) : []
-    return Array.isArray(users) ? users : []
-  } catch {
-    return []
-  }
-}
-
-function saveUsers(users) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(users))
-}
-
-export function userExists(username, email) {
-  const users = getUsers()
-  const u = (username || '').toLowerCase()
-  const e = (email || '').toLowerCase()
-  if (u && users.some((user) => user.username === u)) return 'username'
-  if (e && users.some((user) => user.email === e)) return 'email'
+export async function userExists(username, email) {
+  const resultado = await apiComQuery('/auth/exists', { username, email })
+  if (resultado.username) return 'username'
+  if (resultado.email) return 'email'
   return null
 }
 
-export function createUser({ name, username, email, password }) {
-  const users = getUsers()
-  const newUser = {
-    name,
-    username: username.toLowerCase(),
-    email: email.toLowerCase(),
-    password,
-  }
-  users.push(newUser)
-  saveUsers(users)
-  return newUser
+export async function createUser(dados) {
+  const resposta = await api('/auth/signup', {
+    metodo: 'POST',
+    corpo: {
+      nome: dados.nome ?? dados.name,
+      nomeUsuario: dados.nomeUsuario ?? dados.username,
+      email: dados.email,
+      senha: dados.senha ?? dados.password,
+      confirmarSenha: dados.confirmarSenha ?? dados.confirmPassword,
+    },
+    autenticado: false,
+  })
+  return resposta.user
 }
 
-export function findUser(username, password) {
-  const u = username.toLowerCase()
-  const users = getUsers()
-  const user = users.find((user) => user.username === u)
-  if (!user || user.password !== password) return null
-  return user
+export async function findUser(username, password) {
+  const resposta = await api('/auth/login', {
+    metodo: 'POST',
+    corpo: { nomeUsuario: username, senha: password },
+    autenticado: false,
+  })
+  iniciarSessao(resposta.user.username)
+  await carregarDadosDoNeon()
+  return resposta.user
+}
+
+export async function verificarSenha(username, password) {
+  const resposta = await api('/auth/verify', {
+    metodo: 'POST',
+    corpo: { senha: password },
+  })
+  return Boolean(resposta.valido)
 }
 
 // Atualiza dados da conta do próprio usuário (nome de exibição e senha).
-// O username nunca muda — é a chave de isolamento dos dados.
-export function atualizarUsuario(username, dados) {
-  const users = getUsers()
-  const u = (username || '').toLowerCase()
-  const indice = users.findIndex((user) => user.username === u)
-  if (indice === -1) return null
-  const atualizado = { ...users[indice] }
-  if (dados && dados.name !== undefined) atualizado.name = dados.name
-  if (dados && dados.password !== undefined) {
-    atualizado.password = dados.password
+// O nome de usuário nunca muda — é a chave de isolamento dos dados.
+export async function atualizarUsuario(username, dados) {
+  const resposta = await api('/conta', { metodo: 'PATCH', corpo: dados })
+  return resposta.user
+}
+
+export async function restaurarSessao() {
+  const resposta = await api('/auth/me')
+  iniciarSessao(resposta.user.username)
+  await carregarDadosDoNeon()
+  return resposta.user
+}
+
+export async function encerrarSessaoRemota() {
+  try {
+    await api('/auth/logout', { metodo: 'POST' })
+  } finally {
+    encerrarSessao()
+    limparCache()
   }
-  users[indice] = atualizado
-  saveUsers(users)
-  return atualizado
 }

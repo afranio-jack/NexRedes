@@ -1,19 +1,16 @@
 // Camada de dados dos testes de certificação (aba "Redes").
-// Persistência em localStorage, ISOLADA POR USUÁRIO (nexredes_testes:<user>,
-// chave derivada sempre da sessão válida + carimbo de dono em cada teste):
-// o histórico pode sobreviver à exclusão do ponto — cada teste guarda um
-// retrato (snapshot) do ponto e da sala no momento do registro.
-// Um novo teste SEMPRE cria um registro novo; nunca sobrescreve o histórico.
-// Trocar por backend = trocar só essa camada.
+// Persistência real no Neon (tabela testes_certificacao), isolada por usuário:
+// o dono vem da sessão no servidor, nunca do formulário.
+// O histórico sobrevive à exclusão do ponto — cada teste guarda um snapshot
+// do ponto e da sala no momento do registro. Um novo teste SEMPRE cria um
+// registro novo; nunca sobrescreve o histórico.
 
 import { carregarSalas, salvarSalas } from './salas'
+import { obterTestes, definirTestes, agendarGravacao } from './neon-store'
 import { hojeISO, agoraISO } from './datas'
 import { registrarHistorico } from './racks'
-import { usuarioDaSessao, chaveDeUsuario, carimbarDono } from './sessao'
-import { migrarChaveLegada } from './migracao'
-
-const CHAVE_BASE = 'nexredes_testes'
-const CHAVE_LEGADA = 'nexredes_testes' // dados de antes do isolamento por usuário
+import { usuarioDaSessao, carimbarDono } from './sessao'
+import { novoId } from './ids'
 
 export const NORMAS = ['TIA/EIA-568-C', 'NBR 14565']
 export const MAPAS_FIOS = [
@@ -22,10 +19,8 @@ export const MAPAS_FIOS = [
   { id: 'Falha', label: 'Falha' },
 ]
 
-function criarIdItem(prefixo) {
-  return `${prefixo}-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`
+function criarIdItem() {
+  return novoId()
 }
 
 function texto(valor) {
@@ -33,28 +28,19 @@ function texto(valor) {
 }
 
 export function listarTestes() {
-  migrarChaveLegada(CHAVE_LEGADA, CHAVE_BASE)
-  const chave = chaveDeUsuario(CHAVE_BASE)
-  if (!chave) return []
-  try {
-    const bruto = localStorage.getItem(chave)
-    const testes = bruto ? JSON.parse(bruto) : []
-    if (!Array.isArray(testes)) return []
-    // Segunda camada: só testes carimbados com o dono da sessão atual
-    const usuario = usuarioDaSessao()
-    return testes.filter((teste) => teste.usuario === usuario)
-  } catch {
-    return []
-  }
+  const usuario = usuarioDaSessao()
+  if (!usuario) return []
+  return obterTestes().filter((teste) => teste.usuario === usuario)
 }
 
 // Grava a lista completa de testes (usada pela tela Configurações, no
 // restore do backup). Sem sessão: bloqueada (equivalente a 401).
 export function salvarTestes(testes) {
-  const chave = chaveDeUsuario(CHAVE_BASE)
-  if (!chave) throw new Error('Salvar testes exige usuário autenticado.')
   const usuario = usuarioDaSessao()
-  localStorage.setItem(chave, JSON.stringify(carimbarDono(testes, usuario)))
+  if (!usuario) throw new Error('Salvar testes exige usuário autenticado.')
+  const carimbados = carimbarDono(testes, usuario)
+  definirTestes(carimbados)
+  agendarGravacao('testes', carimbados)
 }
 
 function ordenarPorData(testes) {

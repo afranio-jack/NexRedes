@@ -1,18 +1,17 @@
 // Camada de dados dos racks, equipamentos e portas.
-// Persistência em localStorage dentro do objeto de cada sala (chave
-// nexredes_salas) — ponto único de acesso para trocar por um backend depois.
+// Persistência real no Neon, dentro do objeto de cada sala — ponto único de
+// acesso para trocar por outro backend depois.
 //
 // Consultas são funções puras sobre o objeto `sala` (que o Dashboard já tem);
-// mutações recarregam do storage por id, aplicam e salvam de uma vez (transação).
+// mutações recarregam do cache por id, aplicam e salvam de uma vez.
 
 import { carregarSalas, salvarSalas } from './salas'
 import { hojeISO, agoraISO } from './datas'
 import { IPV4_REGEX } from './validation'
+import { novoId } from './ids'
 
-function criarIdItem(prefixo) {
-  return `${prefixo}-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`
+function criarIdItem() {
+  return novoId()
 }
 
 // ---------- Helpers internos de navegação (sala → rack → equipamento → porta) ----------

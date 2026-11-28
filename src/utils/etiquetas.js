@@ -1,59 +1,55 @@
-// Camada de dados do gerador de etiquetas: modelos de etiqueta
-// (tamanhos pré-definidos, editáveis em Configurações) e a configuração
-// geral (prefixo padrão de nomenclatura).
-// ISOLADA POR USUÁRIO: chaves derivadas sempre da sessão válida
-// (nexredes_modelos_etiqueta:<user> e nexredes_config:<user>) + carimbo de
-// dono em cada registro. Trocar por backend = trocar só essa camada.
+// Camada de dados do gerador de etiquetas: modelos de etiqueta e
+// configuração geral. Persistência real no Neon (tabelas modelos_etiqueta e
+// configuracoes), isolada por usuário pela sessão validada no servidor.
 
-import { usuarioDaSessao, chaveDeUsuario, carimbarDono } from './sessao'
-import { migrarChaveLegada } from './migracao'
+import { usuarioDaSessao, carimbarDono } from './sessao'
+import { novoId } from './ids'
+import {
+  obterModelos,
+  definirModelos,
+  obterConfigCache,
+  definirConfig,
+  agendarGravacao,
+} from './neon-store'
 
-const CHAVE_MODELOS_BASE = 'nexredes_modelos_etiqueta'
-const CHAVE_MODELOS_LEGADA = 'nexredes_modelos_etiqueta' // antes do isolamento
-const CHAVE_CONFIG_BASE = 'nexredes_config'
-const CHAVE_CONFIG_LEGADA = 'nexredes_config' // antes do isolamento
+// Modelos pré-definidos (largura/altura em milímetros). Os ids são gerados
+// por usuário no primeiro acesso: o banco usa uuid global como chave, então
+// ids fixos colidiriam entre contas diferentes.
+function modelosPadrao() {
+  return [
+    { id: novoId(), nome: '9 × 25 mm', largura: 25, altura: 9, configuracao: {} },
+    { id: novoId(), nome: '12 × 50 mm', largura: 50, altura: 12, configuracao: {} },
+    { id: novoId(), nome: '25 × 50 mm', largura: 50, altura: 25, configuracao: {} },
+    {
+      id: novoId(),
+      nome: 'Folha A4 com 30 etiquetas',
+      largura: 70,
+      altura: 29.7,
+      configuracao: {},
+    },
+  ]
+}
 
-// Modelos pré-definidos (largura/altura em milímetros)
-const MODELOS_PADRAO = [
-  { id: 'modelo-9x25', nome: '9 × 25 mm', largura: 25, altura: 9, configuracao: {} },
-  { id: 'modelo-12x50', nome: '12 × 50 mm', largura: 50, altura: 12, configuracao: {} },
-  { id: 'modelo-25x50', nome: '25 × 50 mm', largura: 50, altura: 25, configuracao: {} },
-  { id: 'modelo-a4-30', nome: 'Folha A4 com 30 etiquetas', largura: 70, altura: 29.7, configuracao: {} },
-]
-
-function criarIdItem(prefixo) {
-  return `${prefixo}-${Date.now().toString(36)}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}`
+function criarIdItem() {
+  return novoId()
 }
 
 export function listarModelos() {
-  migrarChaveLegada(CHAVE_MODELOS_LEGADA, CHAVE_MODELOS_BASE)
-  const chave = chaveDeUsuario(CHAVE_MODELOS_BASE)
-  if (!chave) return [...MODELOS_PADRAO] // sem sessão: só leitura padrão
-  let modelos = []
-  try {
-    const bruto = localStorage.getItem(chave)
-    const lista = bruto ? JSON.parse(bruto) : []
-    modelos = Array.isArray(lista) ? lista : []
-  } catch {
-    modelos = []
-  }
-  // Segunda camada: só modelos carimbados com o dono da sessão atual
   const usuario = usuarioDaSessao()
-  modelos = modelos.filter((item) => item.usuario === usuario)
+  if (!usuario) return modelosPadrao() // sem sessão: só leitura padrão
+  const modelos = obterModelos().filter((item) => item.usuario === usuario)
   if (modelos.length > 0) return modelos
-  return salvarModelos([...MODELOS_PADRAO])
+  return salvarModelos(modelosPadrao())
 }
 
 // Grava a lista completa de modelos (usada pela tela Configurações).
 // Sem sessão: bloqueada (equivalente a 401). Devolve a lista carimbada.
 export function salvarModelos(modelos) {
-  const chave = chaveDeUsuario(CHAVE_MODELOS_BASE)
-  if (!chave) throw new Error('Salvar modelos exige usuário autenticado.')
   const usuario = usuarioDaSessao()
+  if (!usuario) throw new Error('Salvar modelos exige usuário autenticado.')
   const carimbados = carimbarDono(modelos, usuario)
-  localStorage.setItem(chave, JSON.stringify(carimbados))
+  definirModelos(carimbados)
+  agendarGravacao('etiquetas', carimbados)
   return carimbados
 }
 
@@ -81,7 +77,7 @@ export function excluirModelo(id) {
 
 export function restaurarModelosPadrao() {
   salvarModelos(
-    MODELOS_PADRAO.map((modelo) => ({
+    modelosPadrao().map((modelo) => ({
       ...modelo,
       configuracao: { ...modelo.configuracao },
     }))
@@ -224,28 +220,20 @@ function mesclarConfig(padrao, salvo) {
 }
 
 export function obterConfig() {
-  migrarChaveLegada(CHAVE_CONFIG_LEGADA, CHAVE_CONFIG_BASE)
-  const chave = chaveDeUsuario(CHAVE_CONFIG_BASE)
-  if (!chave) return mesclarConfig(CONFIG_PADRAO, null) // sem sessão: só padrões
-  try {
-    const bruto = localStorage.getItem(chave)
-    const config = bruto ? JSON.parse(bruto) : {}
-    if (!config || typeof config !== 'object') {
-      return mesclarConfig(CONFIG_PADRAO, null)
-    }
-    // Segunda camada: config de outro dono é ignorada (fail closed)
-    if (config.usuario !== usuarioDaSessao()) {
-      return mesclarConfig(CONFIG_PADRAO, null)
-    }
-    return mesclarConfig(CONFIG_PADRAO, config)
-  } catch {
+  const usuario = usuarioDaSessao()
+  if (!usuario) return mesclarConfig(CONFIG_PADRAO, null) // sem sessão: só padrões
+  const config = obterConfigCache()
+  // Segunda camada: config de outro dono é ignorada (fail closed)
+  if (!config || config.usuario !== usuario) {
     return mesclarConfig(CONFIG_PADRAO, null)
   }
+  return mesclarConfig(CONFIG_PADRAO, config)
 }
 
 export function salvarConfig(config) {
-  const chave = chaveDeUsuario(CHAVE_CONFIG_BASE)
-  if (!chave) throw new Error('Salvar configuração exige usuário autenticado.')
   const usuario = usuarioDaSessao()
-  localStorage.setItem(chave, JSON.stringify(carimbarDono(config, usuario)))
+  if (!usuario) throw new Error('Salvar configuração exige usuário autenticado.')
+  const carimbada = carimbarDono(config, usuario)
+  definirConfig(carimbada)
+  agendarGravacao('config', carimbada)
 }

@@ -1,27 +1,19 @@
-// Camada de dados das salas — persistência em localStorage, ISOLADA POR
-// USUÁRIO: cada usuário só lê/grava na própria chave (nexredes_salas:<user>),
-// derivada sempre da sessão válida. O dono também é carimbado em cada sala
-// e validado na leitura (segunda camada, como user_id + RLS).
-// Entidades filhas (racks, equipamentos, portas, pontos, falhas) herdam o
-// dono da sala — nunca são consultadas fora dela.
-// Ponto único de acesso para trocar por um backend depois.
+// Camada de dados das salas — persistência real no Neon (tabela `salas`),
+// ISOLADA POR USUÁRIO: o dono vem da sessão no servidor. Entidades filhas
+// (racks, equipamentos, portas, pontos e falhas) herdam o dono da sala.
 
 import { ICONES_SALA, CORES_SALA } from '../components/sala/opcoes'
-import { usuarioDaSessao, chaveDeUsuario, carimbarDono } from './sessao'
-import {
-  migrarChaveLegada,
-  migrarTiposDispositivoRemovidos,
-} from './migracao'
-
-const CHAVE_BASE = 'nexredes_salas'
-const CHAVE_LEGADA = 'nexredes_salas' // dados de antes do isolamento por usuário
+import { usuarioDaSessao, carimbarDono } from './sessao'
+import { obterSalas, definirSalas, agendarGravacao } from './neon-store'
+import { migrarTiposDispositivoRemovidos } from './migracao'
+import { novoId } from './ids'
 
 function criarId() {
-  return `sala-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  return novoId()
 }
 
-function criarIdItem(prefixo) {
-  return `${prefixo}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+function criarIdItem() {
+  return novoId()
 }
 
 // Garante id em pontos, equipamentos e falhas vindos do formulário
@@ -43,36 +35,27 @@ function normalizarItens(dados) {
   }
 }
 
-// Primitivas de persistência — também usadas pela camada de racks (utils/racks.js)
-// e pelas camadas de pontos e testes. Sem sessão: leitura devolve vazio,
+// Primitivas de persistência — também usadas pelas camadas de racks,
+// pontos, testes e equipamentos. Sem sessão: leitura devolve vazio,
 // gravação é bloqueada (equivalente a 401).
 export function carregarSalas() {
-  migrarChaveLegada(CHAVE_LEGADA, CHAVE_BASE)
-  const chave = chaveDeUsuario(CHAVE_BASE)
-  if (!chave) return []
-  try {
-    const bruto = localStorage.getItem(chave)
-    const salas = bruto ? JSON.parse(bruto) : []
-    if (!Array.isArray(salas)) return []
-    // Segunda camada: só salas carimbadas com o dono da sessão atual
-    const usuario = usuarioDaSessao()
-    const doUsuario = salas.filter((sala) => sala.usuario === usuario)
-    // Migra valores legados (tipos de dispositivo removidos); salva apenas
-    // quando algo mudou — idempotente.
-    if (migrarTiposDispositivoRemovidos(doUsuario) > 0) {
-      salvarSalas(doUsuario)
-    }
-    return doUsuario
-  } catch {
-    return []
+  const usuario = usuarioDaSessao()
+  if (!usuario) return []
+  const doUsuario = obterSalas().filter((sala) => sala.usuario === usuario)
+  // Migra valores legados (tipos de dispositivo removidos); salva apenas
+  // quando algo mudou — idempotente.
+  if (migrarTiposDispositivoRemovidos(doUsuario) > 0) {
+    salvarSalas(doUsuario)
   }
+  return doUsuario
 }
 
 export function salvarSalas(salas) {
-  const chave = chaveDeUsuario(CHAVE_BASE)
-  if (!chave) throw new Error('Salvar salas exige usuário autenticado.')
   const usuario = usuarioDaSessao()
-  localStorage.setItem(chave, JSON.stringify(carimbarDono(salas, usuario)))
+  if (!usuario) throw new Error('Salvar salas exige usuário autenticado.')
+  const carimbadas = carimbarDono(salas, usuario)
+  definirSalas(carimbadas)
+  agendarGravacao('salas', carimbadas)
 }
 
 export function listarSalas() {
