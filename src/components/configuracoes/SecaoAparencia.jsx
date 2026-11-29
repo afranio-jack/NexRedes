@@ -1,19 +1,40 @@
 // Configurações → Aparência: tema claro/escuro/automático, cor de destaque,
 // tamanho da fonte, densidade (confortável/compacta) e tela inicial ao
-// entrar. Aplicado no Dashboard, lendo a configuração salva.
+// entrar. O tema é global; o restante é aplicado no Dashboard.
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PaletteIcon, SunIcon, MoonIcon } from '../icons'
 import { CampoSelect } from '../sala/Campo'
+import {
+  definirTema,
+  inscreverTema,
+  modoAtual,
+} from '../../utils/tema'
 import { CartaoSecao, RodapeSecao } from './UI'
 
 export default function SecaoAparencia({ config, onSalvar }) {
+  // O tema é global (localStorage); as opções abaixo apenas o espelham na
+  // configuração do usuário para manter as duas interfaces em sincronia.
   const [aparencia, setAparencia] = useState(() => ({
     ...config.aparencia,
+    tema: modoAtual(),
   }))
+
+  useEffect(
+    () =>
+      inscreverTema(({ modo }) => {
+        setAparencia((atual) => ({ ...atual, tema: modo }))
+      }),
+    []
+  )
 
   function atualizar(chave, valor) {
     setAparencia((atual) => ({ ...atual, [chave]: valor }))
+  }
+
+  function atualizarTema(modo) {
+    definirTema(modo)
+    atualizar('tema', modo)
   }
 
   return (
@@ -28,7 +49,7 @@ export default function SecaoAparencia({ config, onSalvar }) {
             type="button"
             className={aparencia.tema === 'claro' ? 'ativo' : ''}
             aria-pressed={aparencia.tema === 'claro'}
-            onClick={() => atualizar('tema', 'claro')}
+            onClick={() => atualizarTema('claro')}
           >
             <SunIcon size={15} />
             Claro
@@ -37,7 +58,7 @@ export default function SecaoAparencia({ config, onSalvar }) {
             type="button"
             className={aparencia.tema === 'escuro' ? 'ativo' : ''}
             aria-pressed={aparencia.tema === 'escuro'}
-            onClick={() => atualizar('tema', 'escuro')}
+            onClick={() => atualizarTema('escuro')}
           >
             <MoonIcon size={15} />
             Escuro
@@ -46,7 +67,7 @@ export default function SecaoAparencia({ config, onSalvar }) {
             type="button"
             className={aparencia.tema === 'auto' ? 'ativo' : ''}
             aria-pressed={aparencia.tema === 'auto'}
-            onClick={() => atualizar('tema', 'auto')}
+            onClick={() => atualizarTema('auto')}
           >
             Automático
           </button>

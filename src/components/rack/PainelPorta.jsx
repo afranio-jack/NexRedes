@@ -1586,7 +1586,7 @@ export default function PainelPorta({
                   style={{
                     background: infoStatus.cor,
                     borderColor: infoStatus.borda,
-                    color: infoStatus.id === 'livre' ? '#1f2937' : '#fff',
+                    color: infoStatus.texto,
                   }}
                 >
                   <infoStatus.Icone size={12} />

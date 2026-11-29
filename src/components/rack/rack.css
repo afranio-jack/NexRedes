@@ -8,7 +8,7 @@
   flex-wrap: wrap;
   gap: 2px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .trilha-parte {
@@ -18,7 +18,7 @@
 }
 
 .trilha-seta {
-  color: #c4c9d2;
+  color: var(--text-subtle);
   margin: 0 2px;
 }
 
@@ -33,19 +33,19 @@
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: #2563eb;
+  color: var(--link);
   cursor: pointer;
   transition: background 0.15s;
 }
 
 .trilha-link:hover {
-  background: #eff6ff;
+  background: var(--info-bg);
 }
 
 .trilha-atual {
   padding: 4px 8px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .trilha-texto {
@@ -71,7 +71,7 @@
 .rack-barra {
   height: 8px;
   border-radius: 999px;
-  background: #e5e7eb;
+  background: var(--surface-strong);
   overflow: hidden;
 }
 
@@ -79,13 +79,13 @@
   height: 100%;
   min-width: 2px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #2563eb, #7c3aed);
+  background: linear-gradient(90deg, var(--link-bg), var(--cta));
   transition: width 0.3s ease;
 }
 
 .rack-ocupacao-texto {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 /* ---------- Modal de rack (menor que o de sala) ---------- */
@@ -123,10 +123,10 @@
   gap: 8px;
   height: 42px;
   padding: 0 18px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
-  color: #1f2937;
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -135,13 +135,13 @@
 }
 
 .btn-equip:hover {
-  border-color: #2563eb;
-  background: #eff6ff;
-  color: #2563eb;
+  border-color: var(--link);
+  background: var(--info-bg);
+  color: var(--link);
 }
 
 .btn-equip svg {
-  color: #2563eb;
+  color: var(--link);
 }
 
 /* Cabeçalho do rack (nome + meta) */
@@ -152,8 +152,8 @@
   gap: 16px;
   flex-wrap: wrap;
   padding: 24px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 14px;
 }
 
@@ -165,8 +165,8 @@
   height: 56px;
   flex-shrink: 0;
   border-radius: 14px;
-  background: var(--room-color, #2563eb);
-  color: #fff;
+  background: var(--room-color, var(--link-bg));
+  color: var(--on-primary);
 }
 
 .rack-cabecalho-titulos {
@@ -177,21 +177,21 @@
 .rack-cabecalho-titulos h2 {
   font-size: 20px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .rack-cabecalho-titulos p {
   margin-top: 4px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 /* ---------- Vista frontal do rack ---------- */
 
 .rack-vista-bloco {
   padding: 24px 28px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 14px;
 }
 
@@ -202,11 +202,11 @@
   margin-bottom: 14px;
   font-size: 15px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .rack-vista-bloco h2 svg {
-  color: #2563eb;
+  color: var(--link);
 }
 
 .rack-vista-wrap {
@@ -221,9 +221,9 @@
   gap: 3px;
   width: min(420px, 100%);
   padding: 14px 16px;
-  border: 2px solid #374151;
+  border: 2px solid var(--border-ink);
   border-radius: 10px;
-  background: #f9fafb;
+  background: var(--surface-subtle);
 }
 
 .rack-u {
@@ -241,15 +241,15 @@
   flex-shrink: 0;
   font-size: 10.5px;
   font-weight: 700;
-  color: #9ca3af;
+  color: var(--text-subtle);
   font-variant-numeric: tabular-nums;
 }
 
 .rack-u-slot {
   flex: 1;
-  border: 1px dashed #e5e7eb;
+  border: 1px dashed var(--border-soft);
   border-radius: 5px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .rack-u-equip {
@@ -258,9 +258,9 @@
   gap: 10px;
   flex: 1;
   padding: 0 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 5px;
-  background: #fff;
+  background: var(--surface);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -268,18 +268,18 @@
 }
 
 .rack-u-equip:hover {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: var(--link);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .rack-u-equip[data-estado='critica'] {
-  border-color: #dc2626;
-  background: #fef2f2;
+  border-color: var(--danger-strong);
+  background: var(--danger-bg);
 }
 
 .rack-u-equip[data-estado='atencao'] {
-  border-color: #f59e0b;
-  background: #fffbeb;
+  border-color: var(--warning-strong);
+  background: var(--warning-bg);
 }
 
 .rack-u-equip-icone {
@@ -290,8 +290,8 @@
   height: 26px;
   flex-shrink: 0;
   border-radius: 6px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--info-bg);
+  color: var(--link);
 }
 
 .rack-u-equip-info {
@@ -305,7 +305,7 @@
 .rack-u-equip strong {
   font-size: 12.5px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -313,7 +313,7 @@
 
 .rack-u-equip span {
   font-size: 11px;
-  color: #6b7280;
+  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -333,8 +333,8 @@
 }
 
 .rack-u-ponto.livre {
-  background: #e5e7eb;
-  border: 1px solid #d1d5db;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
 }
 
 /* ---------- Lista de equipamentos do rack ---------- */
@@ -352,15 +352,15 @@
   align-items: center;
   gap: 14px;
   padding: 14px 48px 14px 16px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
-  background: #f9fafb;
+  background: var(--surface-subtle);
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .rack-equip-item:hover {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+  border-color: var(--link);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .rack-equip-btn {
@@ -385,9 +385,9 @@
   height: 42px;
   flex-shrink: 0;
   border-radius: 10px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  color: #2563eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  color: var(--link);
 }
 
 .rack-equip-info {
@@ -399,13 +399,13 @@
   display: block;
   font-size: 14.5px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .rack-equip-info p {
   margin-top: 2px;
   font-size: 12.5px;
-  color: #6b7280;
+  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -430,13 +430,13 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #9ca3af;
+  color: var(--text-subtle);
   cursor: pointer;
 }
 
 .rack-equip-menu:hover {
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--surface-muted);
+  color: var(--text-muted-strong);
 }
 
 .rack-equip-item .room-menu-drop {
@@ -446,12 +446,12 @@
 
 .rack-equip-vazio {
   padding: 24px;
-  border: 1px dashed #e5e7eb;
+  border: 1px dashed var(--border-soft);
   border-radius: 12px;
   text-align: center;
   font-size: 13.5px;
-  color: #9ca3af;
-  background: #fff;
+  color: var(--text-subtle);
+  background: var(--surface);
 }
 
 /* ---------- Página de equipamento (switch / patch panel) ---------- */
@@ -505,7 +505,7 @@
 .faixa-sep {
   flex: 0 0 22px;
   width: 22px;
-  border-left: 2px dashed #d1d5db;
+  border-left: 2px dashed var(--border);
   margin: 0 5px;
   align-self: stretch;
 }
@@ -523,30 +523,30 @@
   font: inherit;
   font-size: max(13px, calc(var(--porta-tam, 46px) * 0.3));
   font-weight: 800;
-  color: #fff;
+  color: var(--on-primary);
   cursor: pointer;
   transition: transform 0.12s, box-shadow 0.15s, opacity 0.15s;
 }
 
 /* Porta livre: fundo branco, número escuro */
 .porta-visual.porta-livre {
-  color: #1f2937;
+  color: var(--text);
 }
 
 .porta-visual:hover {
   transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 6px 14px rgba(17, 24, 39, 0.18);
+  box-shadow: var(--shadow);
   z-index: 3;
 }
 
 .porta-visual:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--link);
   outline-offset: 2px;
 }
 
 /* Porta selecionada (painel aberto): borda roxa mais grossa + leve aumento */
 .porta-visual.selecionada {
-  outline: 3px solid #7c3aed;
+  outline: 3px solid var(--cta);
   outline-offset: 1px;
   transform: scale(1.08);
   z-index: 2;
@@ -568,7 +568,7 @@
   align-items: center;
   gap: 6px;
   margin: 14px 0 4px;
-  color: #6d28d9;
+  color: var(--purple-fg);
   font-size: 12px;
   font-weight: 700;
 }
@@ -598,7 +598,7 @@
 }
 
 .painel-lista-dados dt {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .painel-lista-dados dd {
@@ -614,7 +614,7 @@
   width: calc(var(--porta-tam, 46px) * 0.42);
   height: calc(var(--porta-tam, 46px) * 0.42);
   border-radius: 50%;
-  border: 2px solid #fff;
+  border: 2px solid var(--surface);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -638,13 +638,13 @@
   min-width: 150px;
   max-width: 280px;
   padding: 8px 10px;
-  background: #1f2937;
-  color: #f9fafb;
+  background: var(--surface-ink);
+  color: var(--on-dark);
   border-radius: 8px;
   font-size: 11.5px;
   line-height: 1.35;
   pointer-events: none;
-  box-shadow: 0 8px 20px rgba(17, 24, 39, 0.25);
+  box-shadow: var(--shadow);
 }
 
 .porta-tooltip.abaixo {
@@ -669,18 +669,18 @@
   align-items: center;
   gap: 3px;
   max-width: 100%;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .rotulo-corpo svg {
   flex-shrink: 0;
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 .rotulo-nome {
   font-size: 10px;
   font-weight: 600;
-  color: #4b5563;
+  color: var(--text-muted-strong);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -690,14 +690,14 @@
 .rotulo-linha {
   width: 1px;
   height: 8px;
-  background: #cbd5e1;
+  background: var(--surface-strong);
   flex-shrink: 0;
 }
 
 .faixa-subtitulo {
   margin: -8px 0 10px;
   font-size: 12.5px;
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 /* ---------- Legenda de estados ---------- */
@@ -709,8 +709,8 @@
   gap: 4px 6px;
   flex-wrap: wrap;
   padding: 12px 16px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
 }
 
@@ -724,21 +724,21 @@
   background: none;
   font: inherit;
   font-size: 11.5px;
-  color: #4b5563;
+  color: var(--text-muted-strong);
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s, border-color 0.15s;
 }
 
 .legenda-item:hover {
-  background: #f3f4f6;
+  background: var(--surface-muted);
 }
 
 .legenda-item.ativo {
-  background: #eff6ff;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 1px #2563eb;
-  color: #2563eb;
+  background: var(--info-bg);
+  border-color: var(--link);
+  box-shadow: 0 0 0 1px var(--link);
+  color: var(--link);
 }
 
 .legenda-quadro {
@@ -765,14 +765,14 @@
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #f3f4f6;
+  background: var(--surface-muted);
   font-size: 11px;
-  color: #374151;
+  color: var(--text-strong);
 }
 
 .legenda-item.ativo .legenda-contagem {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: var(--info-bg-strong);
+  color: var(--link-hover);
 }
 
 /* ---------- Resumo de portas ---------- */
@@ -788,21 +788,21 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px 16px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
 }
 
 .resumo-item span {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--text-subtle);
   font-weight: 600;
 }
 
 .resumo-item strong {
   font-size: 20px;
   font-weight: 800;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .resumo-ocupacao .rack-barra {
@@ -833,26 +833,26 @@
   gap: 7px;
   height: 32px;
   padding: 0 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 999px;
-  background: #fff;
+  background: var(--surface);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  color: #4b5563;
+  color: var(--text-muted-strong);
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
 
 .filtro-chip:hover {
-  border-color: #2563eb;
-  color: #2563eb;
+  border-color: var(--link);
+  color: var(--link);
 }
 
 .filtro-chip.ativo {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #2563eb;
+  background: var(--info-bg);
+  border-color: var(--link);
+  color: var(--link);
 }
 
 .filtro-chip strong {
@@ -875,17 +875,17 @@
   gap: 8px;
   height: 38px;
   padding: 0 12px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
-  color: #9ca3af;
+  color: var(--text-subtle);
   min-width: 250px;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .filtros-busca:focus-within {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: var(--link);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .filtros-busca input {
@@ -895,7 +895,7 @@
   background: transparent;
   font: inherit;
   font-size: 13px;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .filtros-busca input:focus {
@@ -911,32 +911,32 @@
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #9ca3af;
+  color: var(--text-subtle);
   cursor: pointer;
 }
 
 .filtros-limpar-busca:hover {
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--surface-muted);
+  color: var(--text-muted-strong);
 }
 
 .filtros-limpar {
   height: 38px;
   padding: 0 14px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: #4b5563;
+  color: var(--text-muted-strong);
   cursor: pointer;
 }
 
 .filtros-limpar:hover {
-  border-color: #dc2626;
-  color: #dc2626;
-  background: #fef2f2;
+  border-color: var(--danger-strong);
+  color: var(--danger-fg);
+  background: var(--danger-bg);
 }
 
 /* ---------- Barra de seleção em lote ---------- */
@@ -955,12 +955,12 @@
   gap: 10px;
   font-size: 15px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
   margin-bottom: 0;
 }
 
 .tabela-topo h2 svg {
-  color: #2563eb;
+  color: var(--link);
 }
 
 .lote-barra {
@@ -969,17 +969,17 @@
   gap: 10px;
   padding: 6px 10px;
   border-radius: 10px;
-  background: #eff6ff;
+  background: var(--info-bg);
   font-size: 13px;
   font-weight: 600;
-  color: #1d4ed8;
+  color: var(--link-hover);
 }
 
 .lote-barra .btn-adicionar {
   height: 32px;
   padding: 0 12px;
-  background: #fff;
-  border-color: #bfdbfe;
+  background: var(--surface);
+  border-color: var(--info-border);
   font-size: 12.5px;
 }
 
@@ -988,9 +988,9 @@
 .tabela-wrap {
   overflow-x: auto;
   margin-top: 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .tabela-portas {
@@ -1003,8 +1003,8 @@
 .tabela-portas thead th {
   position: sticky;
   top: 0;
-  background: #f9fafb;
-  border-bottom: 1px solid #e5e7eb;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border-soft);
   padding: 0;
   text-align: left;
   white-space: nowrap;
@@ -1022,24 +1022,24 @@
   font: inherit;
   font-size: 12px;
   font-weight: 700;
-  color: #6b7280;
+  color: var(--text-muted);
   cursor: pointer;
   text-align: left;
 }
 
 .th-ordenar:hover {
-  color: #2563eb;
+  color: var(--link);
 }
 
 .th-indice {
-  color: #2563eb;
+  color: var(--link);
   font-weight: 700;
 }
 
 .tabela-portas tbody td {
   padding: 9px 12px;
-  border-bottom: 1px solid #f3f4f6;
-  color: #374151;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text-strong);
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1052,16 +1052,16 @@
 }
 
 .tabela-portas tbody tr:hover {
-  background: #f9fafb;
+  background: var(--surface-subtle);
 }
 
 .tabela-portas tbody tr.selecionada {
-  background: #eff6ff;
+  background: var(--info-bg);
 }
 
 .tabela-portas tbody tr.ativa {
-  background: #eff6ff;
-  outline: 2px solid #2563eb;
+  background: var(--info-bg);
+  outline: 2px solid var(--link);
   outline-offset: -2px;
 }
 
@@ -1077,7 +1077,7 @@
 .td-check input {
   width: 15px;
   height: 15px;
-  accent-color: #2563eb;
+  accent-color: var(--link);
   cursor: pointer;
 }
 
@@ -1106,7 +1106,7 @@
 }
 
 .td-dispositivo svg {
-  color: #9ca3af;
+  color: var(--text-subtle);
   flex-shrink: 0;
 }
 
@@ -1117,7 +1117,7 @@
 .td-vazia {
   padding: 28px !important;
   text-align: center;
-  color: #9ca3af;
+  color: var(--text-subtle);
   cursor: default !important;
 }
 
@@ -1130,23 +1130,23 @@
 }
 
 .chip-teste.teste-PASS {
-  background: #ecfdf5;
-  color: #15803d;
+  background: var(--success-bg);
+  color: var(--success-fg);
 }
 
 .chip-teste.teste-FAIL {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--danger-bg);
+  color: var(--danger-deep);
 }
 
 .chip-teste.teste-SEM_TESTE {
-  background: #f3f4f6;
-  color: #6b7280;
+  background: var(--surface-muted);
+  color: var(--text-muted);
 }
 
 .td-status-nome {
   font-weight: 600;
-  color: #4b5563;
+  color: var(--text-muted-strong);
 }
 
 /* ---------- Painel lateral de edição da porta (drawer) ---------- */
@@ -1155,7 +1155,7 @@
   position: fixed;
   inset: 0;
   z-index: 300;
-  background: rgba(17, 24, 39, 0.4);
+  background: var(--overlay);
 }
 
 /* Confirmações abertas dentro do painel ficam acima do drawer */
@@ -1172,8 +1172,8 @@
   display: flex;
   flex-direction: column;
   width: min(460px, 100vw);
-  background: #fff;
-  box-shadow: -12px 0 32px rgba(17, 24, 39, 0.18);
+  background: var(--surface);
+  box-shadow: var(--shadow);
   animation: painel-entra 0.18s ease-out;
 }
 
@@ -1199,19 +1199,19 @@
   justify-content: space-between;
   gap: 12px;
   padding: 18px 22px 12px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border-soft);
 }
 
 .porta-painel-cabecalho h3 {
   font-size: 15.5px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .porta-painel-cabecalho p {
   margin-top: 3px;
   font-size: 12.5px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .painel-lados {
@@ -1223,20 +1223,20 @@
 .painel-lado-btn {
   flex: 1;
   height: 34px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--text-muted);
   cursor: pointer;
 }
 
 .painel-lado-btn.ativo {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #2563eb;
+  background: var(--info-bg);
+  border-color: var(--link);
+  color: var(--link);
 }
 
 .painel-form {
@@ -1248,7 +1248,7 @@
 
 .painel-secao {
   padding: 14px 22px;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--border-soft);
 }
 
 .painel-secao h4 {
@@ -1257,7 +1257,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #2563eb;
+  color: var(--link);
 }
 
 .painel-secao .campo + .campo,
@@ -1275,7 +1275,7 @@
 .painel-nota {
   font-size: 12px;
   line-height: 1.45;
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 .painel-falha-ativa {
@@ -1283,16 +1283,16 @@
   gap: 10px;
   padding: 12px;
   border-radius: 10px;
-  background: #fffbeb;
-  border: 1px solid #fcd34d;
-  color: #92400e;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-deep);
   font-size: 12.5px;
   line-height: 1.45;
 }
 
 .painel-falha-ativa svg {
   flex-shrink: 0;
-  color: #f59e0b;
+  color: var(--warning-strong);
   margin-top: 2px;
 }
 
@@ -1315,10 +1315,10 @@
   gap: 8px;
   height: 40px;
   padding: 0 16px;
-  border: 1px solid #fca5a5;
+  border: 1px solid var(--danger-border);
   border-radius: 10px;
-  background: #fff;
-  color: #dc2626;
+  background: var(--surface);
+  color: var(--danger-fg);
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
@@ -1328,8 +1328,8 @@
 
 .btn-registrar-falha:hover,
 .btn-falha:hover {
-  background: #fef2f2;
-  border-color: #dc2626;
+  background: var(--danger-bg);
+  border-color: var(--danger-strong);
 }
 
 .painel-rodape {
@@ -1339,8 +1339,8 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 22px;
-  background: #fff;
-  border-top: 1px solid #e5e7eb;
+  background: var(--surface);
+  border-top: 1px solid var(--border-soft);
 }
 
 .painel-rodape .btn-modal {
@@ -1368,7 +1368,7 @@
 .painel-cabecalho-linha h3 {
   font-size: 20px;
   font-weight: 800;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .painel-nav {
@@ -1382,18 +1382,18 @@
   justify-content: center;
   width: 30px;
   height: 30px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 8px;
-  background: #fff;
-  color: #374151;
+  background: var(--surface);
+  color: var(--text-strong);
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .painel-nav-seta:hover {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #2563eb;
+  background: var(--info-bg);
+  border-color: var(--link);
+  color: var(--link);
 }
 
 .painel-status {
@@ -1411,7 +1411,7 @@
 .painel-nome-porta {
   font-size: 13px;
   font-weight: 500;
-  color: #6b7280;
+  color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1427,21 +1427,21 @@
 .painel-aba-btn {
   height: 34px;
   padding: 0 18px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--text-muted);
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .painel-aba-btn.ativo {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #2563eb;
+  background: var(--info-bg);
+  border-color: var(--link);
+  color: var(--link);
 }
 
 .painel-resumo {
@@ -1457,7 +1457,7 @@
   flex-wrap: wrap;
   gap: 8px;
   padding: 14px 22px;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--border-soft);
 }
 
 .painel-acoes .btn-modal {
@@ -1482,10 +1482,10 @@
   gap: 6px;
   height: 34px;
   padding: 0 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
-  background: #fff;
-  color: #6b7280;
+  background: var(--surface);
+  color: var(--text-muted);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -1494,9 +1494,9 @@
 }
 
 .btn-liberar-porta:hover {
-  background: #fef2f2;
-  border-color: #dc2626;
-  color: #dc2626;
+  background: var(--danger-bg);
+  border-color: var(--danger-strong);
+  color: var(--danger-fg);
 }
 
 /* Localização: Sala > Rack > Equipamento > Porta */
@@ -1515,7 +1515,7 @@
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
-  color: #2563eb;
+  color: var(--link);
   cursor: pointer;
 }
 
@@ -1524,7 +1524,7 @@
 }
 
 .painel-localizacao svg {
-  color: #9ca3af;
+  color: var(--text-subtle);
   flex-shrink: 0;
 }
 
@@ -1534,7 +1534,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
 }
 
@@ -1545,21 +1545,21 @@
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: #f3f4f6;
-  color: #2563eb;
+  background: var(--surface-muted);
+  color: var(--link);
   flex-shrink: 0;
 }
 
 .conexao-nome {
   font-size: 13.5px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .conexao-detalhe {
   margin: 2px 0 0;
   font-size: 12px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .conexao-vazia {
@@ -1573,16 +1573,16 @@
   justify-content: center;
   width: 52px;
   height: 52px;
-  border: 2px dashed #d1d5db;
+  border: 2px dashed var(--border);
   border-radius: 50%;
-  color: #9ca3af;
+  color: var(--text-subtle);
   margin-bottom: 8px;
 }
 
 .conexao-vazia p {
   margin: 0 0 12px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 /* Cadeia do cabo: Ponto de rede → Patch panel/porta → Switch/porta → Categoria */
@@ -1596,7 +1596,7 @@
 
 .cadeia-seta {
   display: inline-flex;
-  color: #9ca3af;
+  color: var(--text-subtle);
   flex-shrink: 0;
 }
 
@@ -1606,9 +1606,9 @@
   gap: 3px;
   min-width: 104px;
   padding: 8px 10px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   text-align: left;
   font: inherit;
   color: inherit;
@@ -1621,13 +1621,13 @@
 
 button.cadeia-item.clicavel {
   cursor: pointer;
-  border-color: #bfdbfe;
+  border-color: var(--info-border);
   transition: background 0.15s, border-color 0.15s;
 }
 
 button.cadeia-item.clicavel:hover {
-  background: #eff6ff;
-  border-color: #2563eb;
+  background: var(--info-bg);
+  border-color: var(--link);
 }
 
 .cadeia-tipo {
@@ -1638,7 +1638,7 @@ button.cadeia-item.clicavel:hover {
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 .cadeia-tipo svg {
@@ -1648,12 +1648,12 @@ button.cadeia-item.clicavel:hover {
 .cadeia-rotulo {
   font-size: 12px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text);
   word-break: break-word;
 }
 
 .cadeia-item.vazio .cadeia-rotulo {
-  color: #9ca3af;
+  color: var(--text-subtle);
   font-weight: 500;
 }
 
@@ -1671,14 +1671,14 @@ button.cadeia-item.clicavel:hover {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 .fato dd {
   margin: 2px 0 0;
   font-size: 13.5px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text);
   word-break: break-word;
 }
 
@@ -1702,26 +1702,26 @@ button.cadeia-item.clicavel:hover {
 }
 
 .selo-teste.pass {
-  background: #ecfdf5;
-  border-color: #a7f3d0;
-  color: #047857;
+  background: var(--success-bg);
+  border-color: var(--success-border);
+  color: var(--success-deep);
 }
 
 .selo-teste.fail {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #b91c1c;
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+  color: var(--danger-deep);
 }
 
 .selo-teste.sem_teste {
-  background: #f3f4f6;
-  border-color: #e5e7eb;
-  color: #6b7280;
+  background: var(--surface-muted);
+  border-color: var(--border-soft);
+  color: var(--text-muted);
 }
 
 .certificacao-data {
   font-size: 12px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .medicoes {
@@ -1735,19 +1735,19 @@ button.cadeia-item.clicavel:hover {
 
 .medicoes li {
   font-size: 12.5px;
-  color: #374151;
+  color: var(--text-strong);
 }
 
 .medicao-ok {
   margin-left: 6px;
-  color: #047857;
+  color: var(--success-deep);
   font-size: 11px;
   font-weight: 700;
 }
 
 .medicao-fora {
   margin-left: 6px;
-  color: #b91c1c;
+  color: var(--danger-deep);
   font-size: 11px;
   font-weight: 700;
 }
@@ -1758,10 +1758,10 @@ button.cadeia-item.clicavel:hover {
   gap: 8px;
   height: 38px;
   padding: 0 14px;
-  border: 1px solid #a7f3d0;
+  border: 1px solid var(--success-border);
   border-radius: 10px;
-  background: #fff;
-  color: #047857;
+  background: var(--surface);
+  color: var(--success-deep);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -1770,8 +1770,8 @@ button.cadeia-item.clicavel:hover {
 }
 
 .btn-registrar-teste:hover {
-  background: #ecfdf5;
-  border-color: #047857;
+  background: var(--success-bg);
+  border-color: var(--success-strong);
 }
 
 .teste-form {
@@ -1798,39 +1798,39 @@ button.cadeia-item.clicavel:hover {
 }
 
 .btn-teste.pass {
-  background: #ecfdf5;
-  border-color: #047857;
-  color: #047857;
+  background: var(--success-bg);
+  border-color: var(--success-strong);
+  color: var(--success-deep);
 }
 
 .btn-teste.pass:hover {
-  background: #d1fae5;
+  background: var(--success-bg-strong);
 }
 
 .btn-teste.fail {
-  background: #fef2f2;
-  border-color: #b91c1c;
-  color: #b91c1c;
+  background: var(--danger-bg);
+  border-color: var(--danger-deep);
+  color: var(--danger-deep);
 }
 
 .btn-teste.fail:hover {
-  background: #fee2e2;
+  background: var(--danger-bg-strong);
 }
 
 /* Falhas e manutenção */
 .falha-item {
   padding: 10px 12px;
-  border: 1px solid #fcd34d;
+  border: 1px solid var(--warning-border);
   border-radius: 10px;
-  background: #fffbeb;
+  background: var(--warning-bg);
   font-size: 12.5px;
-  color: #92400e;
+  color: var(--warning-deep);
 }
 
 .falha-item.critica {
-  border-color: #fca5a5;
-  background: #fef2f2;
-  color: #991b1b;
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-deep);
 }
 
 .falha-item p {
@@ -1849,7 +1849,7 @@ button.cadeia-item.clicavel:hover {
 .falha-badge {
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--surface-translucent);
   font-size: 10.5px;
   font-weight: 700;
   white-space: nowrap;
@@ -1866,7 +1866,7 @@ button.cadeia-item.clicavel:hover {
   position: relative;
   padding: 0 0 14px 20px;
   font-size: 12.5px;
-  color: #374151;
+  color: var(--text-strong);
 }
 
 .historico-item:last-child {
@@ -1881,7 +1881,7 @@ button.cadeia-item.clicavel:hover {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #2563eb;
+  background: var(--link-bg);
 }
 
 .historico-item::after {
@@ -1891,7 +1891,7 @@ button.cadeia-item.clicavel:hover {
   top: 18px;
   bottom: 2px;
   width: 1px;
-  background: #e5e7eb;
+  background: var(--surface-strong);
 }
 
 .historico-item:last-child::after {
@@ -1903,7 +1903,7 @@ button.cadeia-item.clicavel:hover {
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 .historico-texto {
@@ -1917,7 +1917,7 @@ button.cadeia-item.clicavel:hover {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: #374151;
+  color: var(--text-strong);
   white-space: pre-wrap;
 }
 
@@ -2003,9 +2003,9 @@ button.cadeia-item.clicavel:hover {
   flex-wrap: wrap;
   padding: 10px 12px;
   margin-bottom: 10px;
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--info-border);
   border-radius: 10px;
-  background: #eff6ff;
+  background: var(--info-bg);
 }
 
 .ponto-ligado-info {
@@ -2014,11 +2014,11 @@ button.cadeia-item.clicavel:hover {
   gap: 8px;
   flex-wrap: wrap;
   font-size: 12.5px;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .ponto-ligado-info svg {
-  color: #2563eb;
+  color: var(--link);
   flex-shrink: 0;
 }
 
@@ -2028,7 +2028,7 @@ button.cadeia-item.clicavel:hover {
 
 .ponto-ligado-data {
   font-size: 11.5px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .btn-ver-ponto {
@@ -2037,10 +2037,10 @@ button.cadeia-item.clicavel:hover {
   gap: 6px;
   height: 30px;
   padding: 0 10px;
-  border: 1px solid #2563eb;
+  border: 1px solid var(--link);
   border-radius: 8px;
-  background: #fff;
-  color: #2563eb;
+  background: var(--surface);
+  color: var(--link);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -2049,8 +2049,8 @@ button.cadeia-item.clicavel:hover {
 }
 
 .btn-ver-ponto:hover {
-  background: #2563eb;
-  color: #fff;
+  background: var(--link-bg);
+  color: var(--on-primary);
 }
 
 /* ---------- Espelho frente ↔ verso (hover na mesma porta N) ----------
@@ -2058,7 +2058,7 @@ button.cadeia-item.clicavel:hover {
    mouse/foco numa delas destaca as duas com contorno tracejado azul. */
 
 .porta-visual.espelhada {
-  outline: 2px dashed #2563eb;
+  outline: 2px dashed var(--link);
   outline-offset: 1px;
   z-index: 2;
 }
@@ -2084,7 +2084,7 @@ button.cadeia-item.clicavel:hover {
   margin: 0 0 8px;
   font-size: 12px;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .vinculo-atalhos {
@@ -2107,10 +2107,10 @@ button.cadeia-item.clicavel:hover {
   gap: 6px;
   height: 36px;
   padding: 0 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
-  color: #1f2937;
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -2119,9 +2119,9 @@ button.cadeia-item.clicavel:hover {
 }
 
 .vinculo-btn:hover:not(:disabled) {
-  border-color: #2563eb;
-  color: #2563eb;
-  background: #eff6ff;
+  border-color: var(--link);
+  color: var(--link);
+  background: var(--info-bg);
 }
 
 .vinculo-btn:disabled {
@@ -2130,14 +2130,14 @@ button.cadeia-item.clicavel:hover {
 }
 
 .vinculo-btn.perigo {
-  color: #b91c1c;
-  border-color: #fca5a5;
+  color: var(--danger-deep);
+  border-color: var(--danger-border);
 }
 
 .vinculo-btn.perigo:hover:not(:disabled) {
-  border-color: #dc2626;
-  color: #b91c1c;
-  background: #fef2f2;
+  border-color: var(--danger-strong);
+  color: var(--danger-deep);
+  background: var(--danger-bg);
 }
 
 .vinculo-portas {
@@ -2150,10 +2150,10 @@ button.cadeia-item.clicavel:hover {
   width: 38px;
   height: 38px;
   padding: 0;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
-  color: #1f2937;
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -2166,28 +2166,28 @@ button.cadeia-item.clicavel:hover {
 }
 
 .vinculo-porta:hover:not(:disabled) {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: var(--link);
+  background: var(--info-bg);
   transform: translateY(-1px);
 }
 
 .vinculo-porta:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--link);
   outline-offset: 1px;
 }
 
 .vinculo-porta.selecionada,
 .vinculo-porta.selecionada:hover:not(:disabled) {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #fff;
+  background: var(--link-bg);
+  border-color: var(--link);
+  color: var(--on-primary);
   transform: none;
 }
 
 .vinculo-porta.ocupada {
-  background: #f3f4f6;
-  border-color: #e5e7eb;
-  color: #9ca3af;
+  background: var(--surface-muted);
+  border-color: var(--border-soft);
+  color: var(--text-subtle);
   cursor: not-allowed;
 }
 
@@ -2199,7 +2199,7 @@ button.cadeia-item.clicavel:hover {
   margin: 8px 0 0;
   font-size: 12px;
   line-height: 1.45;
-  color: #dc2626;
+  color: var(--danger-fg);
 }
 
 /* Etapa 1 — escolha do equipamento (busca + cards) */
@@ -2223,7 +2223,7 @@ button.cadeia-item.clicavel:hover {
 .vinculo-equip-busca svg {
   position: absolute;
   left: 10px;
-  color: #9ca3af;
+  color: var(--text-subtle);
   pointer-events: none;
 }
 
@@ -2248,8 +2248,8 @@ button.cadeia-item.clicavel:hover {
   gap: 10px;
   width: 100%;
   padding: 9px 12px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
   cursor: pointer;
   font: inherit;
@@ -2258,12 +2258,12 @@ button.cadeia-item.clicavel:hover {
 }
 
 .vinculo-equip-card:hover {
-  border-color: #93c5fd;
-  background: #f8fafc;
+  border-color: var(--info-border);
+  background: var(--surface-subtle);
 }
 
 .vinculo-equip-card:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--link);
   outline-offset: 1px;
 }
 
@@ -2271,8 +2271,8 @@ button.cadeia-item.clicavel:hover {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--info-bg);
+  color: var(--link);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2287,7 +2287,7 @@ button.cadeia-item.clicavel:hover {
 
 .vinculo-equip-info strong {
   font-size: 13px;
-  color: #1f2937;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2295,7 +2295,7 @@ button.cadeia-item.clicavel:hover {
 
 .vinculo-equip-info span {
   font-size: 11.5px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 /* Cabeçalho da etapa 2 — equipamento escolhido + ações */
@@ -2313,7 +2313,7 @@ button.cadeia-item.clicavel:hover {
   align-items: center;
   gap: 7px;
   font-size: 13px;
-  color: #1f2937;
+  color: var(--text);
   min-width: 0;
 }
 
@@ -2321,8 +2321,8 @@ button.cadeia-item.clicavel:hover {
   width: 26px;
   height: 26px;
   border-radius: 7px;
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--info-bg);
+  color: var(--link);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2348,8 +2348,8 @@ button.cadeia-item.clicavel:hover {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: var(--info-bg);
+  border: 1px solid var(--info-border);
   border-radius: 10px;
 }
 
@@ -2357,9 +2357,9 @@ button.cadeia-item.clicavel:hover {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: #fff;
-  border: 1px solid #bfdbfe;
-  color: #2563eb;
+  background: var(--surface);
+  border: 1px solid var(--info-border);
+  color: var(--link);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2375,13 +2375,13 @@ button.cadeia-item.clicavel:hover {
 
 .vinculo-resumo-texto strong {
   font-size: 13px;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .vinculo-resumo-texto span {
   font-size: 12px;
   font-weight: 600;
-  color: #2563eb;
+  color: var(--link);
 }
 
 .vinculo-resumo-acoes {
@@ -2424,7 +2424,7 @@ button.cadeia-item.clicavel:hover {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #2563eb;
+  color: var(--link);
 }
 
 .painel-sfp-badges {
@@ -2439,16 +2439,16 @@ button.cadeia-item.clicavel:hover {
   align-items: center;
   height: 22px;
   padding: 0 8px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: #f9fafb;
-  color: #374151;
+  background: var(--surface-subtle);
+  color: var(--text-strong);
   font-size: 11px;
   font-weight: 700;
 }
 
 .painel-badge-status {
-  background: #fff;
+  background: var(--surface);
 }
 
 .painel-sfp-acoes {
@@ -2464,7 +2464,7 @@ button.cadeia-item.clicavel:hover {
 }
 
 .painel-sfp-form .painel-secao h4 {
-  color: #2563eb;
+  color: var(--link);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -2478,10 +2478,10 @@ button.cadeia-item.clicavel:hover {
 .painel-toggle button {
   flex: 1;
   height: 36px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
-  color: #374151;
+  background: var(--surface);
+  color: var(--text-strong);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -2489,9 +2489,9 @@ button.cadeia-item.clicavel:hover {
 }
 
 .painel-toggle button.ativo {
-  border-color: #7c3aed;
-  background: #f5f3ff;
-  color: #6d28d9;
+  border-color: var(--cta);
+  background: var(--purple-bg);
+  color: var(--purple-fg);
 }
 
 .painel-conexao-vazio,
@@ -2503,19 +2503,19 @@ button.cadeia-item.clicavel:hover {
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .painel-conexao-vazio p {
   margin: 0;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 13px;
 }
 
 .painel-conexao-card strong {
-  color: #1f2937;
+  color: var(--text);
   font-size: 13px;
 }
 
@@ -2528,8 +2528,8 @@ button.cadeia-item.clicavel:hover {
 
 .painel-conexao-acoes .btn-modal.perigo,
 .btn-modal.perigo {
-  border-color: #fca5a5;
-  color: #b91c1c;
+  border-color: var(--danger-border);
+  color: var(--danger-deep);
 }
 
 .painel-busca {
@@ -2538,9 +2538,9 @@ button.cadeia-item.clicavel:hover {
   gap: 8px;
   width: 100%;
   padding: 0 10px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .painel-busca input {
@@ -2554,7 +2554,7 @@ button.cadeia-item.clicavel:hover {
 
 .painel-destino-grupo {
   width: 100%;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 8px;
   overflow: hidden;
 }
@@ -2566,8 +2566,8 @@ button.cadeia-item.clicavel:hover {
   width: 100%;
   padding: 10px;
   border: 0;
-  background: #f9fafb;
-  color: #2563eb;
+  background: var(--surface-subtle);
+  color: var(--link);
   text-align: left;
   cursor: pointer;
 }
@@ -2580,7 +2580,7 @@ button.cadeia-item.clicavel:hover {
 .painel-destino-cabecalho small {
   display: block;
   margin-top: 2px;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -2598,10 +2598,10 @@ button.cadeia-item.clicavel:hover {
   width: 100%;
   min-height: 34px;
   padding: 6px 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 6px;
-  background: #fff;
-  color: #374151;
+  background: var(--surface);
+  color: var(--text-strong);
   font: inherit;
   font-size: 12px;
   text-align: left;
@@ -2609,8 +2609,8 @@ button.cadeia-item.clicavel:hover {
 }
 
 .painel-destino-opcao:hover:not(:disabled) {
-  border-color: #7c3aed;
-  background: #f5f3ff;
+  border-color: var(--cta);
+  background: var(--purple-bg);
 }
 
 .painel-destino-opcao:disabled {
@@ -2627,18 +2627,18 @@ button.cadeia-item.clicavel:hover {
 
 .painel-vazio-destinos p {
   margin: 0;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 13px;
 }
 
 .painel-confirmar {
-  border-color: #c4b5fd;
-  background: #f5f3ff;
+  border-color: var(--purple-border);
+  background: var(--purple-bg);
 }
 
 .painel-confirmar p {
   margin: 0;
-  color: #4c1d95;
+  color: var(--purple-deep);
   font-size: 13px;
   font-weight: 600;
 }
@@ -2651,16 +2651,16 @@ button.cadeia-item.clicavel:hover {
 }
 
 .teste-sem {
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .teste-PASS {
-  color: #15803d;
+  color: var(--success-fg);
   font-weight: 700;
 }
 
 .teste-FAIL {
-  color: #b91c1c;
+  color: var(--danger-deep);
   font-weight: 700;
 }
 
@@ -2685,9 +2685,9 @@ button.cadeia-item.clicavel:hover {
   gap: 8px;
   width: 100%;
   padding: 0 10px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .seletor-ponto-busca input {
@@ -2704,22 +2704,22 @@ button.cadeia-item.clicavel:hover {
   align-items: flex-start;
   gap: 10px;
   padding: 12px;
-  border: 1px solid #c4b5fd;
+  border: 1px solid var(--purple-border);
   border-radius: 10px;
-  background: #f5f3ff;
-  color: #6d28d9;
+  background: var(--purple-bg);
+  color: var(--purple-fg);
 }
 
 .seletor-ponto-cartao strong {
   display: block;
-  color: #1f2937;
+  color: var(--text);
   font-size: 13px;
 }
 
 .seletor-ponto-cartao span {
   display: block;
   margin-top: 2px;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 11.5px;
 }
 
@@ -2737,24 +2737,24 @@ button.cadeia-item.clicavel:hover {
   flex-wrap: wrap;
   gap: 8px;
   padding: 10px;
-  border: 1px dashed #d1d5db;
+  border: 1px dashed var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .seletor-ponto-vazio p {
   margin: 0;
-  color: #6b7280;
+  color: var(--text-muted);
   font-size: 12.5px;
 }
 
 .seletor-ponto-erro {
   margin: 0;
   padding: 8px 10px;
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
   border-radius: 8px;
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--danger-bg);
+  color: var(--danger-deep);
   font-size: 12px;
 }
 

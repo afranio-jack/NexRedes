@@ -12,8 +12,8 @@
   display: flex;
   gap: 4px;
   padding: 4px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
   overflow-x: auto;
 }
@@ -32,20 +32,20 @@
   font: inherit;
   font-size: 14px;
   font-weight: 600;
-  color: #6b7280;
+  color: var(--text-muted);
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 
 .detalhe-aba:hover {
-  background: #f3f4f6;
-  color: #374151;
+  background: var(--surface-muted);
+  color: var(--text-strong);
 }
 
 .detalhe-aba.ativa {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--info-bg);
+  color: var(--link);
 }
 
 .detalhe-voltar {
@@ -54,10 +54,10 @@
   gap: 8px;
   align-self: flex-start;
   padding: 8px 14px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
-  background: #fff;
-  color: #4b5563;
+  background: var(--surface);
+  color: var(--text-muted-strong);
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
@@ -66,8 +66,8 @@
 }
 
 .detalhe-voltar:hover {
-  border-color: #2563eb;
-  color: #2563eb;
+  border-color: var(--link);
+  color: var(--link);
 }
 
 /* Cabeçalho da sala */
@@ -78,8 +78,8 @@
   gap: 16px;
   flex-wrap: wrap;
   padding: 24px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 14px;
 }
 
@@ -91,8 +91,8 @@
   height: 56px;
   flex-shrink: 0;
   border-radius: 14px;
-  background: var(--room-color, #2563eb);
-  color: #fff;
+  background: var(--room-color, var(--link-bg));
+  color: var(--on-primary);
 }
 
 .detalhe-titulos {
@@ -103,13 +103,13 @@
 .detalhe-titulos h1 {
   font-size: 20px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .detalhe-titulos p {
   margin-top: 4px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .detalhe-editar {
@@ -120,8 +120,8 @@
   padding: 0 18px;
   border: none;
   border-radius: 10px;
-  background: #7c3aed;
-  color: #fff;
+  background: var(--cta);
+  color: var(--on-primary);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -130,7 +130,7 @@
 }
 
 .detalhe-editar:hover {
-  background: #6d28d9;
+  background: var(--cta-hover);
 }
 
 .detalhe-atualizacao {
@@ -138,15 +138,15 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 /* Blocos de dados */
 
 .detalhe-bloco {
   padding: 20px 24px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 14px;
 }
 
@@ -157,11 +157,11 @@
   margin-bottom: 14px;
   font-size: 15px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .detalhe-bloco h2 svg {
-  color: #2563eb;
+  color: var(--link);
 }
 
 .detalhe-lista-info {
@@ -176,19 +176,19 @@
   flex-direction: column;
   gap: 4px;
   padding: 12px 14px;
-  background: #f9fafb;
+  background: var(--surface-subtle);
   border-radius: 10px;
 }
 
 .detalhe-lista-info span {
   font-size: 12px;
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 .detalhe-lista-info strong {
   font-size: 13.5px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text);
 }
 
 /* Registros (pontos, equipamentos, falhas) */
@@ -202,9 +202,9 @@
 
 .detalhe-registros li {
   padding: 12px 14px;
-  border: 1px solid #f3f4f6;
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
-  background: #f9fafb;
+  background: var(--surface-subtle);
 }
 
 .detalhe-registro-topo {
@@ -218,32 +218,32 @@
 .detalhe-registro-topo strong {
   font-size: 14px;
   font-weight: 700;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .detalhe-registro-tipo {
   font-size: 12.5px;
   font-weight: 500;
-  color: #6b7280;
+  color: var(--text-muted);
 }
 
 .detalhe-registro-texto {
   margin-top: 4px;
   font-size: 13px;
-  color: #4b5563;
+  color: var(--text-muted-strong);
 }
 
 .detalhe-registro-data {
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 .detalhe-vazio {
   padding: 14px;
-  border: 1px dashed #e5e7eb;
+  border: 1px dashed var(--border-soft);
   border-radius: 10px;
   text-align: center;
   font-size: 13px;
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 /* Chips de gravidade e status das falhas */
@@ -260,43 +260,43 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--surface-muted);
+  color: var(--text-muted-strong);
 }
 
 .detalhe-chip.neutro {
-  background: #eff6ff;
-  color: #2563eb;
+  background: var(--info-bg);
+  color: var(--link);
 }
 
 .detalhe-chip.grav-baixa {
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--surface-muted);
+  color: var(--text-muted-strong);
 }
 
 .detalhe-chip.grav-atencao {
-  background: #fffbeb;
-  color: #b45309;
+  background: var(--warning-bg);
+  color: var(--warning-fg);
 }
 
 .detalhe-chip.grav-critica {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--danger-bg);
+  color: var(--danger-deep);
 }
 
 .detalhe-chip.status-aberta {
-  background: #fef2f2;
-  color: #b91c1c;
+  background: var(--danger-bg);
+  color: var(--danger-deep);
 }
 
 .detalhe-chip.status-em_andamento {
-  background: #fffbeb;
-  color: #b45309;
+  background: var(--warning-bg);
+  color: var(--warning-fg);
 }
 
 .detalhe-chip.status-resolvida {
-  background: #ecfdf5;
-  color: #15803d;
+  background: var(--success-bg);
+  color: var(--success-fg);
 }
 
 /* Histórico de manutenção */
@@ -307,18 +307,18 @@
   gap: 6px;
   margin-top: 10px;
   padding: 10px 12px;
-  border-left: 3px solid #2563eb;
-  background: #fff;
+  border-left: 3px solid var(--link);
+  background: var(--surface);
   border-radius: 0 8px 8px 0;
 }
 
 .detalhe-historico p {
   font-size: 12.5px;
-  color: #4b5563;
+  color: var(--text-muted-strong);
 }
 
 .detalhe-historico strong {
-  color: #1f2937;
+  color: var(--text);
 }
 
 @media (max-width: 640px) {

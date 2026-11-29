@@ -3,7 +3,7 @@ import Signup from './components/Signup'
 import Login from './components/Login'
 import ForgotPassword from './components/ForgotPassword'
 import Success from './components/Success'
-import Logo from './components/Logo'
+import AuthHeader from './components/AuthHeader'
 import NaoEncontrada from './components/NaoEncontrada'
 import Dashboard from './components/Dashboard'
 import {
@@ -99,9 +99,7 @@ export default function App() {
   if (rotaInexistente) {
     return (
       <div className="app">
-        <header className="app-header">
-          <Logo />
-        </header>
+        <AuthHeader />
         <div className="app-inner">
           <NaoEncontrada onVoltar={voltarDaRotaInexistente} />
         </div>
@@ -112,9 +110,7 @@ export default function App() {
   if (restaurando) {
     return (
       <div className="app">
-        <header className="app-header">
-          <Logo />
-        </header>
+        <AuthHeader />
         <div className="app-inner">
           <p className="subtitle">Carregando seus dados do Neon…</p>
         </div>
@@ -134,9 +130,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <Logo />
-      </header>
+      <AuthHeader />
       <div className="app-inner">
         {view === 'login' && (
           <Login

@@ -15,8 +15,8 @@
   gap: 7px;
   padding: 4px 11px;
   border-radius: 999px;
-  background: #f3f4f6;
-  color: #4b5563;
+  background: var(--surface-muted);
+  color: var(--text-muted-strong);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -26,12 +26,12 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--status-cor, #6b7280);
+  background: var(--status-cor, var(--text-muted));
 }
 
 .equip-status.neutro {
   background: transparent;
-  color: #9ca3af;
+  color: var(--text-subtle);
 }
 
 /* ---------- Menu "⋮" da linha ---------- */
@@ -54,10 +54,10 @@
   z-index: 200;
   width: 160px;
   padding: 8px;
-  background: #fff;
-  border: 1px solid #e5e7eb;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(17, 24, 39, 0.14);
+  box-shadow: var(--shadow);
 }
 
 /* Posição fixa (escapa do overflow-x da tabela) */
@@ -76,18 +76,18 @@
   background: none;
   font: inherit;
   font-size: 13.5px;
-  color: #374151;
+  color: var(--text-strong);
   cursor: pointer;
 }
 
 .equip-menu button:hover {
-  background: #f3f4f6;
+  background: var(--surface-muted);
 }
 
 .equip-menu button.perigo {
-  color: #dc2626;
+  color: var(--danger-fg);
 }
 
 .equip-menu button.perigo:hover {
-  background: #fef2f2;
+  background: var(--danger-bg);
 }

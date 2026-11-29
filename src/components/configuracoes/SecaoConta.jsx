@@ -151,7 +151,10 @@ export default function SecaoConta({
               value={user.username}
               readOnly
               aria-label="Nome de usuário (somente leitura)"
-              style={{ background: '#f9fafb', color: '#6b7280' }}
+              style={{
+                background: 'var(--surface-subtle)',
+                color: 'var(--text-muted)',
+              }}
             />
           </div>
         </div>
