@@ -523,6 +523,57 @@ async function dados(req, res, caminho, usuario) {
 }
 
 // ---------------------------------------------------------------------------
+// Pontos de rede, portas RJ45 e vínculos do patch panel
+// ---------------------------------------------------------------------------
+
+async function rede(req, res, caminho, usuario) {
+  if (caminho === '/api/pontos' && req.method === 'GET') {
+    return json(res, 200, await repo.listarPontos(usuario.id))
+  }
+
+  let correspondencia = caminho.match(/^\/api\/pontos\/([^/]+)$/)
+  if (correspondencia && req.method === 'DELETE') {
+    const resultado = await repo.excluirPonto(usuario.id, correspondencia[1])
+    return json(res, 200, resultado)
+  }
+
+  correspondencia = caminho.match(/^\/api\/portas\/([^/]+)\/ponto$/)
+  if (correspondencia && (req.method === 'PUT' || req.method === 'DELETE')) {
+    const corpo = req.method === 'DELETE' ? {} : await lerCorpo(req)
+    const resultado = await repo.definirPontoNaPorta(
+      usuario.id,
+      correspondencia[1],
+      corpo.pontoId ?? null,
+      corpo.tipoPorta
+    )
+    return json(res, 200, resultado)
+  }
+
+  if (caminho === '/api/vinculos-patch') {
+    if (req.method === 'POST') {
+      const corpo = await lerCorpo(req)
+      const resultado = await repo.vincularPatchSwitch(
+        usuario.id,
+        corpo.portaPatchId,
+        corpo.portaSwitchId
+      )
+      return json(res, 200, resultado)
+    }
+    if (req.method === 'DELETE') {
+      const corpo = await lerCorpo(req)
+      const resultado = await repo.desvincularPatchSwitch(
+        usuario.id,
+        corpo.portaPatchId
+      )
+      return json(res, 200, resultado)
+    }
+    throw erroHttp(405, 'Método não permitido')
+  }
+
+  throw erroHttp(404, 'Rota não encontrada')
+}
+
+// ---------------------------------------------------------------------------
 // Entrada
 // ---------------------------------------------------------------------------
 
@@ -552,6 +603,15 @@ export async function handleApi(req, res) {
       return await conta(req, res, usuario)
     }
 
+    if (
+      caminho === '/api/pontos' ||
+      caminho.startsWith('/api/pontos/') ||
+      caminho.startsWith('/api/portas/') ||
+      caminho === '/api/vinculos-patch'
+    ) {
+      return await rede(req, res, caminho, usuario)
+    }
+
     if (caminho.startsWith('/api/dados/')) {
       return await dados(req, res, caminho, usuario)
     }
@@ -564,9 +624,16 @@ export async function handleApi(req, res) {
       return json(res, erro.status, { erro: erro.message }, extras)
     }
     if (erro?.code === '23505') {
-      return json(res, 409, {
-        erro: 'Já existe um registro com esses dados.',
-      })
+      const origem = String(erro?.constraint ?? erro?.message ?? '')
+      let mensagem = 'Já existe um registro com esses dados.'
+      if (/ponto|pontos_rede/i.test(origem)) {
+        mensagem = /identificacao/i.test(origem)
+          ? 'Já existe um ponto com esta identificação.'
+          : 'Este ponto acabou de ser ocupado'
+      } else if (/vinculos_patch|switch_porta|destino/i.test(origem)) {
+        mensagem = 'Este destino acabou de ser ocupado'
+      }
+      return json(res, 409, { erro: mensagem })
     }
     if (erro?.code === '23503') {
       return json(res, 400, {
