@@ -3,6 +3,23 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Aplica o tema antes de qualquer CSS/React para evitar "flash" claro.
+      (function () {
+        var raiz = document.documentElement
+        var modo = null
+        try {
+          modo = localStorage.getItem('nexredes_tema')
+        } catch (e) {}
+        var escuro =
+          modo === 'escuro' ||
+          ((modo === null || modo === 'auto') &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches)
+        raiz.dataset.theme = escuro ? 'dark' : 'light'
+        raiz.style.colorScheme = escuro ? 'dark' : 'light'
+      })()
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

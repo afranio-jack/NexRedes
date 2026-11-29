@@ -21,6 +21,7 @@ import Equipamentos from './equipamentos/Equipamentos'
 import Relatorios from './relatorios/Relatorios'
 import Configuracoes from './Configuracoes'
 import Notificacoes from './Notificacoes'
+import AlternadorTema from './AlternadorTema'
 import './Dashboard.css'
 import './Notificacoes.css'
 import './aparencia.css'
@@ -113,36 +114,16 @@ export default function Dashboard({ user, onLogout, onUsuarioAlterado }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Aparência (tema claro/escuro/automático, cor de destaque, tamanho da
-  // fonte e densidade) aplicada no <html> conforme a configuração salva
+  // Cor de destaque, tamanho da fonte e densidade aplicados no <html>.
+  // O tema é global (src/utils/tema.js) e vale também nas telas de acesso.
   useEffect(() => {
-    const { tema, corDestaque, tamanhoFonte, densidade } = config.aparencia
-    const escuroPreferido = window.matchMedia(
-      '(prefers-color-scheme: dark)'
-    ).matches
-    const escuro = tema === 'escuro' || (tema === 'auto' && escuroPreferido)
+    const { corDestaque, tamanhoFonte, densidade } = config.aparencia
     const raiz = document.documentElement
-    raiz.classList.toggle('tema-escuro', escuro)
     raiz.style.setProperty('--acento', corDestaque || '')
     raiz.classList.toggle('fonte-pequena', tamanhoFonte === 'pequena')
     raiz.classList.toggle('fonte-grande', tamanhoFonte === 'grande')
     raiz.classList.toggle('densidade-compacta', densidade === 'compacta')
   }, [config.aparencia])
-
-  // "Automático" reage à mudança de tema do sistema
-  useEffect(() => {
-    const consulta = window.matchMedia('(prefers-color-scheme: dark)')
-    function aoMudarTema() {
-      if (obterConfig().aparencia.tema === 'auto') {
-        document.documentElement.classList.toggle(
-          'tema-escuro',
-          consulta.matches
-        )
-      }
-    }
-    consulta.addEventListener('change', aoMudarTema)
-    return () => consulta.removeEventListener('change', aoMudarTema)
-  }, [])
 
   // A página da sala é derivada do id, então ela se atualiza após editar
   const salaAberta = salas.find((sala) => sala.id === salaAbertaId) || null
@@ -327,6 +308,7 @@ export default function Dashboard({ user, onLogout, onUsuarioAlterado }) {
               Nova sala
             </button>
           )}
+          <AlternadorTema />
           <Notificacoes
             salas={salas}
             testes={testes}

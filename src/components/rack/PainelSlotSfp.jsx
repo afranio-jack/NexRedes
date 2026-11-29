@@ -243,7 +243,7 @@ export default function PainelSlotSfp({
               <span className="painel-badge">{padrao.label}</span>
               <span
                 className="painel-badge painel-badge-status"
-                style={{ borderColor: status.borda, color: status.cor }}
+                style={{ borderColor: status.borda, color: status.texto }}
               >
                 {status.selo}
               </span>

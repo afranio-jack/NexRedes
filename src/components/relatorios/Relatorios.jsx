@@ -154,8 +154,8 @@ export default function Relatorios({ salas, onMostrarToast }) {
   const dadosRosca = useMemo(() => {
     if (indicadores.comTeste === 0) return []
     return [
-      { label: 'Aprovados (PASS)', valor: indicadores.pass, cor: '#16a34a' },
-      { label: 'Reprovados (FAIL)', valor: indicadores.fail, cor: '#dc2626' },
+      { label: 'Aprovados (PASS)', valor: indicadores.pass, cor: 'var(--success-strong)' },
+      { label: 'Reprovados (FAIL)', valor: indicadores.fail, cor: 'var(--danger-strong)' },
     ]
   }, [indicadores])
 
@@ -164,7 +164,7 @@ export default function Relatorios({ salas, onMostrarToast }) {
       label: sala.nome,
       valor: (sala.falhas || []).filter((falha) => falha.status !== 'resolvida')
         .length,
-      cor: '#dc2626',
+      cor: 'var(--danger-strong)',
     }))
   }, [salasFiltradas])
 
@@ -484,9 +484,9 @@ export default function Relatorios({ salas, onMostrarToast }) {
               <h2>Ocupação de portas por switch/patch panel</h2>
               <BarrasEmpilhadas
                 chaves={[
-                  { id: 'livres', label: 'Livres', cor: '#d1d5db' },
-                  { id: 'emUso', label: 'Em uso', cor: '#2563eb' },
-                  { id: 'comFalha', label: 'Com falha', cor: '#dc2626' },
+                  { id: 'livres', label: 'Livres', cor: 'var(--border-strong)' },
+                  { id: 'emUso', label: 'Em uso', cor: 'var(--link-bg)' },
+                  { id: 'comFalha', label: 'Com falha', cor: 'var(--danger-strong)' },
                 ]}
                 itens={dadosOcupacao}
               />
@@ -634,9 +634,9 @@ export default function Relatorios({ salas, onMostrarToast }) {
             <h2>Ocupação de portas por switch/patch panel</h2>
             <BarrasEmpilhadas
               chaves={[
-                { id: 'livres', label: 'Livres', cor: '#d1d5db' },
-                { id: 'emUso', label: 'Em uso', cor: '#2563eb' },
-                { id: 'comFalha', label: 'Com falha', cor: '#dc2626' },
+                { id: 'livres', label: 'Livres', cor: 'var(--border-strong)' },
+                { id: 'emUso', label: 'Em uso', cor: 'var(--link-bg)' },
+                { id: 'comFalha', label: 'Com falha', cor: 'var(--danger-strong)' },
               ]}
               itens={dadosOcupacao}
             />

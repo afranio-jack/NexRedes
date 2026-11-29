@@ -93,7 +93,8 @@ export default function Porta({
           className="porta-estado-icone"
           style={{
             background: estadoInfo.cor,
-            borderColor: estadoInfo.id === 'livre' ? '#d1d5db' : '#fff',
+            borderColor:
+              estadoInfo.id === 'livre' ? 'var(--border)' : 'var(--on-primary)',
             color: estadoInfo.iconeFundo,
           }}
           aria-hidden="true"

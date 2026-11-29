@@ -1,0 +1,237 @@
+/* Tokens de cor compartilhados por todas as telas (auth, painel e modais).
+   O tema é escolhido em src/utils/tema.js e aplicado no <html> antes da
+   renderização (script inline no index.html), evitando troca de cores. */
+
+:root {
+  color-scheme: light;
+
+  /* Estrutura */
+  --bg: #f1f2f4;
+  --surface: #ffffff;
+  --surface-subtle: #f9fafb;
+  --surface-muted: #f3f4f6;
+  --surface-strong: #e5e7eb;
+  --surface-ink: #1f2937;
+  --bg-ink: #0b1220;
+  --input-bg: #ffffff;
+  --surface-translucent: rgba(255, 255, 255, 0.75);
+  --overlay: rgba(17, 24, 39, 0.5);
+
+  /* Texto */
+  --text: #1f2937;
+  --text-strong: #374151;
+  --text-muted: #6b7280;
+  --text-muted-strong: #4b5563;
+  --text-subtle: #9ca3af;
+  --on-dark: #f3f4f6;
+  --on-primary: #ffffff;
+
+  /* Bordas */
+  --border: #d1d5db;
+  --border-soft: #e5e7eb;
+  --border-strong: #9ca3af;
+  --border-ink: #1f2937;
+
+  /* Identidade: índigo (auth), azul (painel) e roxo (CTA) */
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-text: #4f46e5;
+  --primary-ring: rgba(79, 70, 229, 0.15);
+  --link: #2563eb;
+  --link-hover: #1d4ed8;
+  --link-bg: #2563eb;
+  --link-ring: rgba(37, 99, 235, 0.12);
+  --cta: #7c3aed;
+  --cta-hover: #6d28d9;
+  --purple-fg: #6d28d9;
+  --purple-deep: #4c1d95;
+  --purple-bg: #f5f3ff;
+  --purple-border: #c4b5fd;
+
+  /* Feedback */
+  --success: #047857;
+  --success-fg: #15803d;
+  --success-strong: #16a34a;
+  --success-deep: #047857;
+  --success-bg: #ecfdf5;
+  --success-bg-strong: #d1fae5;
+  --success-border: #a7f3d0;
+  --error: #dc2626;
+  --danger-fg: #dc2626;
+  --danger-deep: #b91c1c;
+  --danger-strong: #dc2626;
+  --danger-bg: #fef2f2;
+  --danger-bg-strong: #fee2e2;
+  --danger-border: #fecaca;
+  --danger-ring: rgba(220, 38, 38, 0.12);
+  --info: #2563eb;
+  --info-bg: #eff6ff;
+  --info-bg-strong: #dbeafe;
+  --info-border: #bfdbfe;
+  --warning-fg: #b45309;
+  --warning-strong: #f59e0b;
+  --warning-deep: #92400e;
+  --warning-bg: #fffbeb;
+  --warning-border: #fcd34d;
+  --muted: #6b7280;
+
+  /* Cor de destaque escolhida em Configurações → Aparência */
+  --acento-cta: var(--acento, #7c3aed);
+  --acento-bg: var(--acento, #2563eb);
+  --acento-nav: var(--acento, #2563eb);
+  --acento-suave: color-mix(in srgb, var(--acento-nav) 12%, #ffffff);
+
+  /* Sombra, foco, seleção e scrollbar */
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --focus-ring: var(--link-ring);
+  --focus-ring-danger: var(--danger-ring);
+  --selection-bg: #bfdbfe;
+  --selection-fg: #1f2937;
+  --scrollbar-thumb: #cbd5e1;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-subtle: #172033;
+  --surface-muted: #243247;
+  --surface-strong: #334155;
+  --surface-ink: #334155;
+  --bg-ink: #0b1220;
+  --input-bg: #0f172a;
+  --surface-translucent: rgba(30, 41, 59, 0.88);
+  --overlay: rgba(2, 6, 23, 0.72);
+
+  --text: #f1f5f9;
+  --text-strong: #f8fafc;
+  --text-muted: #94a3b8;
+  --text-muted-strong: #a9b6c8;
+  --text-subtle: #94a3b8;
+  --on-dark: #f1f5f9;
+  --on-primary: #ffffff;
+
+  --border: #334155;
+  --border-soft: #334155;
+  --border-strong: #64748b;
+  --border-ink: #475569;
+
+  /* Mesma identidade, com brilho ajustado para contraste no escuro */
+  --primary: #4f46e5;
+  --primary-hover: #5a52e6;
+  --primary-text: #a5b4fc;
+  --primary-ring: rgba(129, 140, 248, 0.4);
+  --link: #60a5fa;
+  --link-hover: #93c5fd;
+  --link-bg: #2563eb;
+  --link-ring: rgba(96, 165, 250, 0.35);
+  --cta: #7c3aed;
+  --cta-hover: #6d28d9;
+  --purple-fg: #c4b5fd;
+  --purple-deep: #a78bfa;
+  --purple-bg: rgba(167, 139, 250, 0.14);
+  --purple-border: rgba(167, 139, 250, 0.4);
+
+  --success: #4ade80;
+  --success-fg: #4ade80;
+  --success-strong: #22c55e;
+  --success-deep: #16a34a;
+  --success-bg: rgba(34, 197, 94, 0.12);
+  --success-bg-strong: rgba(34, 197, 94, 0.2);
+  --success-border: rgba(74, 222, 128, 0.4);
+  --error: #f87171;
+  --danger-fg: #f87171;
+  --danger-deep: #fca5a5;
+  --danger-strong: #dc2626;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-bg-strong: rgba(239, 68, 68, 0.2);
+  --danger-border: rgba(248, 113, 113, 0.4);
+  --danger-ring: rgba(248, 113, 113, 0.3);
+  --info: #93c5fd;
+  --info-bg: rgba(59, 130, 246, 0.14);
+  --info-bg-strong: rgba(59, 130, 246, 0.22);
+  --info-border: rgba(147, 197, 253, 0.4);
+  --warning-fg: #fbbf24;
+  --warning-strong: #f59e0b;
+  --warning-deep: #f59e0b;
+  --warning-bg: rgba(245, 158, 11, 0.14);
+  --warning-border: rgba(251, 191, 36, 0.4);
+  --muted: #94a3b8;
+
+  --acento-bg: var(--acento, #2563eb);
+  --acento-nav: color-mix(in srgb, var(--acento, #60a5fa) 60%, #ffffff);
+  --acento-suave: color-mix(in srgb, var(--acento-nav) 16%, var(--surface));
+
+  --shadow: 0 8px 24px rgba(2, 6, 23, 0.45);
+  --selection-bg: #3b82f6;
+  --selection-fg: #ffffff;
+  --scrollbar-thumb: #475569;
+}
+
+/* Transição suave nas cores de fundo, texto, bordas, ícones e sombras.
+   Regras próprias dos componentes (hover, foco, transform) têm prioridade. */
+*,
+*::before,
+*::after {
+  transition-property: background-color, border-color, color, fill, stroke,
+    box-shadow;
+  transition-duration: 0.3s;
+  transition-timing-function: ease;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-width: thin;
+}
+
+html {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border: 2px solid var(--bg);
+  border-radius: 8px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+::placeholder {
+  color: var(--text-subtle);
+  opacity: 1;
+}
+
+::selection {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+
+/* Base dos campos: cada módulo pode sobrescrever, mas nenhum fica branco
+   no escuro por herança do navegador. */
+:where(input, select, textarea):not([type='checkbox']):not([type='radio']):not([type='color']):not([type='file']) {
+  background-color: var(--input-bg);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+:where(input, select, textarea):focus-visible {
+  border-color: var(--primary-text);
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+  }
+}

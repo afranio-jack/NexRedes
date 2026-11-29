@@ -41,15 +41,15 @@ export const TIPOS_MAQUINA = [
 // Status dos equipamentos de rack — id fixo, rótulo/cor podem vir da
 // configuração (Configurações → Rede → status de equipamento)
 export const STATUS_PADRAO = {
-  operacao: { nome: 'Em operação', cor: '#15803d' },
-  manutencao: { nome: 'Em manutenção', cor: '#b45309' },
-  falha: { nome: 'Com falha', cor: '#b91c1c' },
+  operacao: { nome: 'Em operação', cor: 'var(--success-fg)' },
+  manutencao: { nome: 'Em manutenção', cor: 'var(--warning-fg)' },
+  falha: { nome: 'Com falha', cor: 'var(--danger-fg)' },
 }
 
 export function infoStatus(id, statusConfig = []) {
   const achado = statusConfig.find((item) => item.id === id)
   if (achado) return { nome: achado.nome, cor: achado.cor }
-  return STATUS_PADRAO[id] || { nome: '—', cor: '#6b7280' }
+  return STATUS_PADRAO[id] || { nome: '—', cor: 'var(--text-muted)' }
 }
 
 // ---------- Status (sempre derivado dos dados, nunca salvo) ----------

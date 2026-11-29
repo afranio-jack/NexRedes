@@ -41,7 +41,7 @@ export function GraficoRosca({
           cy={tamanho / 2}
           r={raio}
           fill="none"
-          stroke="#f3f4f6"
+          stroke="var(--surface-muted)"
           strokeWidth={espessura}
         />
         {segmentos.map((segmento) => (
@@ -109,7 +109,7 @@ export function GraficoBarras({ dados, altura = 200 }) {
               className="grafico-barra"
               style={{
                 height: `${(item.valor / maximo) * 100}%`,
-                background: item.cor || '#2563eb',
+                background: item.cor || 'var(--link-bg)',
               }}
             ></div>
           </div>
@@ -121,7 +121,7 @@ export function GraficoBarras({ dados, altura = 200 }) {
 }
 
 // Linha (SVG) com pontos, valores e rótulos de mês
-export function GraficoLinha({ pontos, altura = 210, cor = '#2563eb' }) {
+export function GraficoLinha({ pontos, altura = 210, cor = 'var(--link)' }) {
   if (!pontos || pontos.length === 0) return <GraficoVazio />
   const largura = Math.max(320, pontos.length * 62)
   const maximo = Math.max(1, ...pontos.map((ponto) => ponto.valor))
@@ -156,7 +156,14 @@ export function GraficoLinha({ pontos, altura = 210, cor = '#2563eb' }) {
         />
         {coords.map((c) => (
           <g key={c.label}>
-            <circle cx={c.x} cy={c.y} r="4" fill="#fff" stroke={cor} strokeWidth="2" />
+            <circle
+              cx={c.x}
+              cy={c.y}
+              r="4"
+              fill="var(--surface)"
+              stroke={cor}
+              strokeWidth="2"
+            />
             <text x={c.x} y={c.y - 9} textAnchor="middle" className="grafico-linha-valor">
               {c.valor}
             </text>

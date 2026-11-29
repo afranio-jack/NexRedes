@@ -4,18 +4,6 @@
   padding: 0;
 }
 
-:root {
-  --primary: #4f46e5;
-  --primary-hover: #4338ca;
-  --error: #dc2626;
-  --info: #2563eb;
-  --success: #047857;
-  --text: #1f2937;
-  --muted: #6b7280;
-  --border: #d1d5db;
-  --bg: #f1f2f4;
-}
-
 body {
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg);
@@ -40,14 +28,23 @@ body {
   position: fixed;
   top: 28px;
   left: 28px;
+  right: 28px;
   z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.app-header > * {
+  pointer-events: auto;
 }
 
 .logo {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #2563eb;
+  color: var(--link);
   text-decoration: none;
 }
 
@@ -61,9 +58,9 @@ body {
 }
 
 .card {
-  background: #fff;
+  background: var(--surface);
   border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow);
   padding: 32px;
   width: 100%;
 }
@@ -97,14 +94,16 @@ body {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--text);
   font-size: 1rem;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .field input:focus {
   outline: none;
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+  border-color: var(--primary-text);
+  box-shadow: 0 0 0 3px var(--primary-ring);
 }
 
 .field input.invalid {
@@ -119,9 +118,9 @@ body {
 }
 
 .form-error {
-  background: #fef2f2;
+  background: var(--danger-bg);
   color: var(--error);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 0.875rem;
@@ -130,9 +129,9 @@ body {
 }
 
 .notice {
-  background: #ecfdf5;
+  background: var(--success-bg);
   color: var(--success);
-  border: 1px solid #a7f3d0;
+  border: 1px solid var(--success-border);
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 0.875rem;
@@ -144,7 +143,7 @@ body {
   width: 100%;
   padding: 12px;
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   border: none;
   border-radius: 8px;
   font-size: 1rem;
@@ -161,7 +160,7 @@ body {
   background: none;
   border: none;
   padding: 0;
-  color: var(--primary);
+  color: var(--primary-text);
   cursor: pointer;
   font-size: inherit;
   font-weight: 600;
@@ -186,9 +185,9 @@ body {
 }
 
 .info {
-  background: #eff6ff;
+  background: var(--info-bg);
   color: var(--info);
-  border: 1px solid #bfdbfe;
+  border: 1px solid var(--info-border);
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 0.8rem;
@@ -205,7 +204,7 @@ body {
   height: 56px;
   margin: 0 auto 16px;
   border-radius: 50%;
-  background: #ecfdf5;
+  background: var(--success-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -214,7 +213,7 @@ body {
 .success-icon svg {
   width: 28px;
   height: 28px;
-  color: #059669;
+  color: var(--success-fg);
 }
 
 .welcome {
@@ -235,8 +234,8 @@ body {
 .spinner {
   width: 18px;
   height: 18px;
-  border: 3px solid #e5e7eb;
-  border-top-color: var(--primary);
+  border: 3px solid var(--border-soft);
+  border-top-color: var(--primary-text);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -260,7 +259,7 @@ body {
   height: 56px;
   margin: 0 auto 16px;
   border-radius: 50%;
-  background: #eff6ff;
+  background: var(--info-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -276,7 +275,7 @@ body {
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   font-size: 0.8rem;
   color: var(--text);
-  background: #f3f4f6;
+  background: var(--surface-muted);
   border-radius: 6px;
   padding: 2px 6px;
   word-break: break-all;
@@ -291,6 +290,7 @@ body {
   .app-header {
     top: 16px;
     left: 16px;
+    right: 16px;
   }
 
   .logo-text {
