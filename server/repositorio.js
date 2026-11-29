@@ -207,6 +207,7 @@ const TIPOS_EQUIPAMENTO_SALA = [
 // ---------------------------------------------------------------------------
 
 function portaDeLinha(linha, ladoPadrao = null) {
+  const pontoId = linha.ponto_id || null
   return {
     id: linha.id,
     numero: linha.numero,
@@ -222,11 +223,15 @@ function portaDeLinha(linha, ladoPadrao = null) {
       ip: linha.dispositivo_ip,
     },
     pontoRede: {
-      // A coluna ponto_id é a fonte da verdade. O texto antigo permanece
-      // apenas como complemento (identificação/local) na leitura.
-      pontoId: linha.ponto_id || null,
-      identificacao: linha.ponto_rede_identificacao || '',
-      local: linha.ponto_rede_local || '',
+      // A coluna ponto_id é a fonte da verdade. Identificação e local vêm
+      // do JOIN com pontos_rede; o texto antigo só serve como fallback.
+      pontoId,
+      identificacao:
+        (pontoId && linha.ponto_identificacao) ||
+        linha.ponto_rede_identificacao ||
+        '',
+      local:
+        (pontoId && linha.ponto_local) || linha.ponto_rede_local || '',
     },
     vinculo: null,
     conexaoSwitch: null,
@@ -297,8 +302,20 @@ export async function carregarSalas(usuarioId, username) {
     sql('SELECT * FROM racks WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM switches WHERE usuario_id = $1 ORDER BY posicao_u, id', [usuarioId]),
     sql('SELECT * FROM patch_panels WHERE usuario_id = $1 ORDER BY posicao_u, id', [usuarioId]),
-    sql('SELECT * FROM switch_portas WHERE usuario_id = $1 ORDER BY numero, id', [usuarioId]),
-    sql('SELECT * FROM patch_panel_portas WHERE usuario_id = $1 ORDER BY numero, lado, id', [usuarioId]),
+    sql(
+      `SELECT p.*, pr.identificacao AS ponto_identificacao, pr.local AS ponto_local
+       FROM switch_portas p
+       LEFT JOIN pontos_rede pr ON pr.id = p.ponto_id AND pr.usuario_id = p.usuario_id
+       WHERE p.usuario_id = $1 ORDER BY p.numero, p.id`,
+      [usuarioId]
+    ),
+    sql(
+      `SELECT p.*, pr.identificacao AS ponto_identificacao, pr.local AS ponto_local
+       FROM patch_panel_portas p
+       LEFT JOIN pontos_rede pr ON pr.id = p.ponto_id AND pr.usuario_id = p.usuario_id
+       WHERE p.usuario_id = $1 ORDER BY p.numero, p.lado, p.id`,
+      [usuarioId]
+    ),
     sql('SELECT * FROM pontos_rede WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM falhas WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM equipamentos_sala WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
@@ -377,6 +394,8 @@ export async function carregarSalas(usuarioId, username) {
   const portaPatchPanelPorId = new Map()
   const switchIdPorPorta = new Map()
   const patchPanelIdPorPorta = new Map()
+  const portaSwitchPorPontoId = new Map()
+  const portaPatchPorPontoId = new Map()
 
   for (const linha of linhas(resultadoSwitchPortas)) {
     const equipamento = switchPorId.get(linha.switch_id)
@@ -385,6 +404,7 @@ export async function carregarSalas(usuarioId, username) {
     equipamento.portas.push(porta)
     portaSwitchPorId.set(porta.id, porta)
     switchIdPorPorta.set(porta.id, equipamento.id)
+    if (linha.ponto_id) portaSwitchPorPontoId.set(linha.ponto_id, porta)
   }
   for (const linha of linhas(resultadoPatchPanelPortas)) {
     const equipamento = patchPanelPorId.get(linha.patch_panel_id)
@@ -393,6 +413,7 @@ export async function carregarSalas(usuarioId, username) {
     equipamento.portas.push(porta)
     portaPatchPanelPorId.set(porta.id, porta)
     patchPanelIdPorPorta.set(porta.id, equipamento.id)
+    if (linha.ponto_id) portaPatchPorPontoId.set(linha.ponto_id, porta)
   }
 
   // Vínculo frente do patch panel ↔ porta do switch (armazenado só na frente).
@@ -469,12 +490,14 @@ export async function carregarSalas(usuarioId, username) {
   for (const linha of linhas(resultadoPontos)) {
     const sala = salasPorId.get(linha.sala_id)
     if (!sala) continue
+    // ponto_id é a fonte da verdade; os ponteiros antigos do ponto são
+    // usados apenas quando o vínculo ainda não foi migrado.
     const verso = linha.patch_panel_porta_id
       ? portaPatchPanelPorId.get(linha.patch_panel_porta_id)
-      : null
+      : portaPatchPorPontoId.get(linha.id) || null
     const portaSwitch = linha.switch_porta_id
       ? portaSwitchPorId.get(linha.switch_porta_id)
-      : null
+      : portaSwitchPorPontoId.get(linha.id) || null
     const patchPanel = verso
       ? patchPanelPorId.get(patchPanelIdPorPorta.get(verso.id))
       : null
@@ -1709,4 +1732,246 @@ export async function resetarConfig(usuarioId) {
     [usuarioId]
   )
   return { ok: true, excluidos: 0 }
+}
+
+// ---------------------------------------------------------------------------
+// Pontos de rede e vínculos — endpoints granulares
+// ---------------------------------------------------------------------------
+
+function conflito(mensagem) {
+  const erro = erroHttp(409, mensagem)
+  erro.status = 409
+  return erro
+}
+
+function rotuloUso(linha) {
+  if (linha.porta_switch_id) {
+    return {
+      tipoPorta: 'switch',
+      portaId: linha.porta_switch_id,
+      equipamentoId: linha.switch_id,
+      equipamentoNome: linha.nome_switch || 'Switch',
+      numero: linha.numero_switch,
+      descricao: `Em uso em ${linha.nome_switch || 'Switch'} · Porta ${linha.numero_switch}`,
+    }
+  }
+  if (linha.porta_patch_id) {
+    return {
+      tipoPorta: 'patch',
+      portaId: linha.porta_patch_id,
+      equipamentoId: linha.patch_panel_id,
+      equipamentoNome: linha.nome_patch || 'Patch panel',
+      numero: linha.numero_patch,
+      lado: linha.lado_patch,
+      descricao: `Em uso em ${linha.nome_patch || 'Patch panel'} · Porta ${linha.numero_patch}${linha.lado_patch ? ` (${linha.lado_patch})` : ''}`,
+    }
+  }
+  return null
+}
+
+// Lista os pontos do usuário com o estado de uso lido do banco (JOIN), sem
+// depender do cache do navegador.
+export async function listarPontos(usuarioId) {
+  const resultado = await sql(
+    `SELECT pr.id, pr.identificacao, pr.local, pr.sala_id, pr.categoria_cabo,
+            pr.observacoes, pr.criado_em,
+            sp.id AS porta_switch_id, sp.numero AS numero_switch,
+            sw.id AS switch_id, sw.nome AS nome_switch,
+            pp.id AS porta_patch_id, pp.numero AS numero_patch, pp.lado AS lado_patch,
+            pt.id AS patch_panel_id, pt.nome AS nome_patch
+     FROM pontos_rede pr
+     LEFT JOIN switch_portas sp
+       ON sp.ponto_id = pr.id AND sp.usuario_id = pr.usuario_id
+     LEFT JOIN switches sw
+       ON sw.id = sp.switch_id AND sw.usuario_id = pr.usuario_id
+     LEFT JOIN patch_panel_portas pp
+       ON pp.ponto_id = pr.id AND pp.usuario_id = pr.usuario_id
+     LEFT JOIN patch_panels pt
+       ON pt.id = pp.patch_panel_id AND pt.usuario_id = pr.usuario_id
+     WHERE pr.usuario_id = $1
+     ORDER BY lower(pr.identificacao), pr.id`,
+    [usuarioId]
+  )
+  return linhas(resultado).map((linha) => ({
+    id: linha.id,
+    identificacao: linha.identificacao,
+    local: linha.local || '',
+    salaId: linha.sala_id,
+    categoriaCabo: linha.categoria_cabo || '',
+    observacoes: linha.observacoes || '',
+    criadoEm: paraISO(linha.criado_em),
+    emUso: Boolean(linha.porta_switch_id || linha.porta_patch_id),
+    portaVinculada: rotuloUso(linha),
+  }))
+}
+
+// Vincula, troca ou remove o ponto de uma porta RJ45. Tudo em uma transação:
+// a uniqueness entre tabelas é garantida pelo gatilho da migração 014.
+export async function definirPontoNaPorta(usuarioId, portaId, pontoId, tipoPorta) {
+  const idPorta = uuid(portaId, 'Porta com identificador inválido')
+  const tipo = umDe(tipoPorta, ['switch', 'patch'], 'switch')
+
+  return comTransacao(async (cliente) => {
+    let portaAtual
+    if (tipo === 'switch') {
+      portaAtual = primeiraLinha(
+        await cliente.query(
+          `SELECT id, tipo, ponto_id FROM switch_portas
+           WHERE id = $1 AND usuario_id = $2 FOR UPDATE`,
+          [idPorta, usuarioId]
+        )
+      )
+      if (!portaAtual) throw erroHttp(404, 'Porta do switch não encontrada')
+      if (portaAtual.tipo === 'sfp' || portaAtual.tipo === 'uplink') {
+        throw erroHttp(400, 'Slots SFP não aceitam ponto de rede')
+      }
+    } else {
+      portaAtual = primeiraLinha(
+        await cliente.query(
+          `SELECT id, ponto_id FROM patch_panel_portas
+           WHERE id = $1 AND usuario_id = $2 FOR UPDATE`,
+          [idPorta, usuarioId]
+        )
+      )
+      if (!portaAtual) throw erroHttp(404, 'Porta do patch panel não encontrada')
+    }
+
+    const tabela = tipo === 'switch' ? 'switch_portas' : 'patch_panel_portas'
+    if (pontoId === null || pontoId === undefined || pontoId === '') {
+      await cliente.query(
+        `UPDATE ${tabela} SET ponto_id = NULL WHERE id = $1 AND usuario_id = $2`,
+        [idPorta, usuarioId]
+      )
+      return { ok: true, portaId: idPorta, pontoId: null }
+    }
+
+    const idPonto = uuid(pontoId, 'Ponto com identificador inválido')
+    const ponto = primeiraLinha(
+      await cliente.query(
+        `SELECT id, identificacao, local FROM pontos_rede
+         WHERE id = $1 AND usuario_id = $2 FOR UPDATE`,
+        [idPonto, usuarioId]
+      )
+    )
+    if (!ponto) throw erroHttp(404, 'Ponto de rede não encontrado')
+
+    const ocupante = primeiraLinha(
+      await cliente.query(
+        `SELECT p.id FROM switch_portas p
+         WHERE p.ponto_id = $1 AND p.id <> $2 AND p.usuario_id = $3
+         UNION ALL
+         SELECT p.id FROM patch_panel_portas p
+         WHERE p.ponto_id = $1 AND p.id <> $2 AND p.usuario_id = $3
+         LIMIT 1`,
+        [idPonto, idPorta, usuarioId]
+      )
+    )
+    if (ocupante) throw conflito('Ponto já vinculado a outra porta')
+
+    try {
+      await cliente.query(
+        `UPDATE ${tabela} SET ponto_id = $1 WHERE id = $2 AND usuario_id = $3`,
+        [idPonto, idPorta, usuarioId]
+      )
+    } catch (erro) {
+      if (erro?.code === '23505') {
+        throw conflito('Este ponto acabou de ser ocupado')
+      }
+      throw erro
+    }
+    return {
+      ok: true,
+      portaId: idPorta,
+      pontoId: idPonto,
+      identificacao: ponto.identificacao,
+      local: ponto.local || '',
+    }
+  })
+}
+
+// Exclui um ponto do usuário. As FKs com ON DELETE SET NULL soltam as portas;
+// o histórico de testes preserva o snapshot (ponto_rede_id fica nulo).
+export async function excluirPonto(usuarioId, pontoId) {
+  const idPonto = uuid(pontoId, 'Ponto com identificador inválido')
+  return comTransacao(async (cliente) => {
+    const resultado = await cliente.query(
+      'DELETE FROM pontos_rede WHERE id = $1 AND usuario_id = $2',
+      [idPonto, usuarioId]
+    )
+    if (!resultado.rowCount) throw erroHttp(404, 'Ponto de rede não encontrado')
+    return { ok: true, excluidos: resultado.rowCount }
+  })
+}
+
+// Frente do patch panel ↔ porta RJ45 de switch. A validação de lado/tipo é
+// feita também por trigger no banco (migrações 011 e 012).
+export async function vincularPatchSwitch(usuarioId, portaPatchId, portaSwitchId) {
+  const idPatch = uuid(portaPatchId, 'Porta do patch panel inválida')
+  const idSwitch = uuid(portaSwitchId, 'Porta do switch inválida')
+
+  return comTransacao(async (cliente) => {
+    const frente = primeiraLinha(
+      await cliente.query(
+        `SELECT p.id, p.lado FROM patch_panel_portas p
+         WHERE p.id = $1 AND p.usuario_id = $2 FOR UPDATE OF p`,
+        [idPatch, usuarioId]
+      )
+    )
+    if (!frente) throw erroHttp(404, 'Porta do patch panel não encontrada')
+    if (frente.lado !== 'frente') {
+      throw erroHttp(400, 'Só a frente do patch panel liga a um switch')
+    }
+
+    const destino = primeiraLinha(
+      await cliente.query(
+        `SELECT id, tipo FROM switch_portas
+         WHERE id = $1 AND usuario_id = $2 FOR UPDATE`,
+        [idSwitch, usuarioId]
+      )
+    )
+    if (!destino) throw erroHttp(400, 'Porta do switch não encontrada para este usuário')
+    if (destino.tipo !== 'normal') {
+      throw erroHttp(400, 'O vínculo do patch panel usa portas RJ45, não slots SFP')
+    }
+
+    const ocupante = primeiraLinha(
+      await cliente.query(
+        `SELECT id FROM vinculos_patch
+         WHERE porta_switch_id = $1 AND usuario_id = $2 AND porta_patch_id <> $3
+         LIMIT 1`,
+        [idSwitch, usuarioId, idPatch]
+      )
+    )
+    if (ocupante) throw conflito('Este destino acabou de ser ocupado')
+
+    await cliente.query(
+      'DELETE FROM vinculos_patch WHERE porta_patch_id = $1 AND usuario_id = $2',
+      [idPatch, usuarioId]
+    )
+    try {
+      await cliente.query(
+        `INSERT INTO vinculos_patch (id, usuario_id, porta_patch_id, porta_switch_id)
+         VALUES ($1, $2, $3, $4)`,
+        [randomUUID(), usuarioId, idPatch, idSwitch]
+      )
+    } catch (erro) {
+      if (erro?.code === '23505') {
+        throw conflito('Este destino acabou de ser ocupado')
+      }
+      if (erro?.code === '23514' || erro?.code === '23503') {
+        throw erroHttp(400, 'Vínculo inválido: use apenas portas RJ45 na frente do patch panel')
+      }
+      throw erro
+    }
+    return { ok: true, portaPatchId: idPatch, portaSwitchId: idSwitch }
+  })
+}
+
+export async function desvincularPatchSwitch(usuarioId, portaPatchId) {
+  const idPatch = uuid(portaPatchId, 'Porta do patch panel inválida')
+  const resultado = await sql(
+    'DELETE FROM vinculos_patch WHERE porta_patch_id = $1 AND usuario_id = $2',
+    [idPatch, usuarioId]
+  )
+  return { ok: true, excluidos: resultado.rowCount }
 }

@@ -1,35 +1,12 @@
 // Seletor de pontos de rede estruturados (pontos_rede) para uma porta RJ45.
-// Um ponto só pode estar ligado a uma porta: os já ocupados aparecem
+// A lista e o estado de uso vêm da API (JOIN no banco), não do cache local.
+// Um ponto só pode estar ligado a uma porta: os ocupados aparecem
 // desabilitados com o nome de quem os ocupa.
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { SearchIcon, NetworkIcon, PlusIcon } from '../icons'
 import { CampoSelect } from '../sala/Campo'
-import { rotuloPortaCurto } from './opcoes'
-
-function todasAsPortas(sala) {
-  const lista = []
-  for (const rack of sala.racks || []) {
-    for (const equipamento of rack.equipamentos || []) {
-      for (const porta of equipamento.portas || []) {
-        lista.push({ equipamento, porta })
-      }
-    }
-  }
-  return lista
-}
-
-function ocupadoPor(sala, pontoId, portaAtualId) {
-  for (const { equipamento, porta } of todasAsPortas(sala)) {
-    if (porta.id === portaAtualId) continue
-    if (porta.pontoRede?.pontoId === pontoId) {
-      return `${equipamento.nome} · ${
-        porta.sfp ? `Slot SFP ${porta.numero}` : rotuloPortaCurto(porta)
-      }`
-    }
-  }
-  return null
-}
+import { api } from '../../utils/api'
 
 export default function SeletorPontoRede({
   sala,
@@ -38,9 +15,31 @@ export default function SeletorPontoRede({
   aoAlterar,
   onCriarPonto,
   onVerPonto,
+  versao = 0,
 }) {
   const [busca, setBusca] = useState('')
-  const pontos = sala.pontos || []
+  const [pontosDoBanco, setPontosDoBanco] = useState(null)
+  const [erro, setErro] = useState('')
+  const [trocando, setTrocando] = useState(false)
+
+  // Recarrega ao abrir a barra lateral e depois de conflitos de concorrência.
+  useEffect(() => {
+    let ativo = true
+    async function carregar() {
+      try {
+        const lista = await api('/pontos')
+        if (ativo) setPontosDoBanco(Array.isArray(lista) ? lista : [])
+      } catch (falha) {
+        if (ativo) setErro(falha?.message ?? 'Não foi possível carregar os pontos')
+      }
+    }
+    carregar()
+    return () => {
+      ativo = false
+    }
+  }, [porta?.id, versao])
+
+  const pontos = pontosDoBanco ?? sala?.pontos ?? []
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase()
     if (!termo) return pontos
@@ -52,13 +51,25 @@ export default function SeletorPontoRede({
   }, [pontos, busca])
 
   const selecionado = pontos.find((ponto) => ponto.id === valor) || null
-  const ocupante = selecionado
-    ? ocupadoPor(sala, selecionado.id, porta.id)
-    : null
+  // Um ponto em uso nesta mesma porta não é conflito (é o vínculo atual).
+  const uso = (ponto) =>
+    ponto.portaVinculada &&
+    ponto.portaVinculada.portaId !== porta.id
+      ? ponto.portaVinculada.descricao
+      : null
+  const ocupante = selecionado ? uso(selecionado) : null
+
+  function escolher(id) {
+    aoAlterar(id || null)
+    setTrocando(false)
+    setErro('')
+  }
 
   return (
     <div className="seletor-ponto">
-      {selecionado ? (
+      {erro && <p className="seletor-ponto-erro">{erro}</p>}
+
+      {selecionado && !trocando ? (
         <div className="seletor-ponto-cartao">
           <NetworkIcon size={20} />
           <div>
@@ -68,21 +79,21 @@ export default function SeletorPontoRede({
             </strong>
             <span>
               {selecionado.categoriaCabo || 'Sem categoria'}
-              {ocupante ? ` · em uso em ${ocupante}` : ''}
+              {ocupante ? ` · ${ocupante}` : ''}
             </span>
           </div>
           <div className="seletor-ponto-acoes">
             <button
               type="button"
               className="btn-modal secundario"
-              onClick={() => aoAlterar(null)}
+              onClick={() => setTrocando(true)}
             >
               Trocar ponto
             </button>
             <button
               type="button"
               className="btn-modal secundario"
-              onClick={() => aoAlterar(null)}
+              onClick={() => escolher(null)}
             >
               Remover vínculo
             </button>
@@ -114,17 +125,17 @@ export default function SeletorPontoRede({
             opcoes={[
               { valor: '', label: 'Sem ponto vinculado' },
               ...filtrados.map((ponto) => {
-                const uso = ocupadoPor(sala, ponto.id, porta.id)
+                const emUso = uso(ponto)
                 return {
                   valor: ponto.id,
                   label: `${ponto.identificacao}${
                     ponto.local ? ` · ${ponto.local}` : ''
-                  }${uso ? ` (em uso em ${uso})` : ''}`,
-                  desabilitada: Boolean(uso),
+                  }${emUso ? ` — ${emUso}` : ''}`,
+                  desabilitada: Boolean(emUso),
                 }
               }),
             ]}
-            aoAlterar={(novo) => aoAlterar(novo || null)}
+            aoAlterar={escolher}
           />
           {pontos.length === 0 && (
             <div className="seletor-ponto-vazio">

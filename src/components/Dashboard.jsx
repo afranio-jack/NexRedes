@@ -79,6 +79,11 @@ export default function Dashboard({ user, onLogout, onUsuarioAlterado }) {
     }
     function aoErroDePersistencia(evento) {
       const mensagem = String(evento.detail || 'Erro ao salvar')
+      if (/ponto acabou de ser ocupado|ponto já vinculado/i.test(mensagem)) {
+        setToast('Este ponto acabou de ser ocupado. Recarregando…')
+        recarregar()
+        return
+      }
       if (/destino já ocupado/i.test(mensagem)) {
         setToast('Este destino acabou de ser ocupado. Recarregando…')
         recarregar()

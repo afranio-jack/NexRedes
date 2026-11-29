@@ -35,6 +35,7 @@ import {
   editarPonto,
 } from '../../utils/pontos'
 import { excluirTestesDoPonto } from '../../utils/testes'
+import { api } from '../../utils/api'
 import { CATEGORIAS_CABO } from '../sala/opcoes'
 
 const STATUS_FILTRO = [
@@ -340,28 +341,41 @@ export default function Pontos({
     ? testes.filter((teste) => teste.pontoId === pontoParaExcluir.id).length
     : 0
 
-  function confirmarExclusao({ apagarHistorico }) {
+  async function confirmarExclusao({ apagarHistorico }) {
     if (!pontoParaExcluir) return
-    excluirPonto(pontoParaExcluir.id)
-    if (apagarHistorico) {
-      excluirTestesDoPonto(pontoParaExcluir.id)
-      onTestesAlterados?.()
+    try {
+      // O banco solta o ponto_id das portas por ON DELETE SET NULL.
+      await api(`/pontos/${pontoParaExcluir.id}`, { metodo: 'DELETE' })
+      excluirPonto(pontoParaExcluir.id)
+      if (apagarHistorico) {
+        excluirTestesDoPonto(pontoParaExcluir.id)
+        onTestesAlterados?.()
+      }
+      onDadosAlterados?.()
+      onMostrarToast?.(
+        apagarHistorico
+          ? 'Ponto e histórico de testes excluídos'
+          : 'Ponto excluído'
+      )
+    } catch (erro) {
+      onMostrarToast?.(`Falha ao excluir o ponto: ${erro.message}`)
     }
-    onDadosAlterados?.()
-    onMostrarToast?.(
-      apagarHistorico
-        ? 'Ponto e histórico de testes excluídos'
-        : 'Ponto excluído'
-    )
     setPontoParaExcluir(null)
   }
 
-  function confirmarExclusaoLote() {
-    const total = excluirPontos(idsSelecionados)
-    setExcluirEmLote(false)
-    limparSelecao()
-    onDadosAlterados?.()
-    onMostrarToast?.(`${total} ponto(s) excluído(s)`)
+  async function confirmarExclusaoLote() {
+    try {
+      await Promise.all(
+        idsSelecionados.map((id) => api(`/pontos/${id}`, { metodo: 'DELETE' }))
+      )
+      const total = excluirPontos(idsSelecionados)
+      setExcluirEmLote(false)
+      limparSelecao()
+      onDadosAlterados?.()
+      onMostrarToast?.(`${total} ponto(s) excluído(s)`)
+    } catch (erro) {
+      onMostrarToast?.(`Falha ao excluir pontos: ${erro.message}`)
+    }
   }
 
   function aoConcluirLote(mensagem) {

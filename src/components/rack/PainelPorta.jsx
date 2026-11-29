@@ -61,6 +61,7 @@ import {
 import { validarModuloSfp } from '../../utils/sfp'
 import { pontoDoPainel } from '../../utils/pontos'
 import { ultimoTesteDe } from '../../utils/testes'
+import { api } from '../../utils/api'
 import { formatarDataRelativa, formatarDataHora } from '../../utils/datas'
 import '../sala/SalaModal.css'
 import './rack.css'
@@ -723,6 +724,7 @@ function FormIndividual({
   onCancelar,
   onCriarPonto,
   onVerPonto,
+  versaoPontos = 0,
   ...rest
 }) {
   const eSwitch = equipamento.tipo === 'switch'
@@ -928,6 +930,7 @@ function FormIndividual({
           aoAlterar={aoAlterarPonto}
           onCriarPonto={onCriarPonto}
           onVerPonto={onVerPonto}
+          versao={versaoPontos}
         />
       </Secao>
       )}
@@ -1315,6 +1318,8 @@ export default function PainelPorta({
   const [focoSecao, setFocoSecao] = useState(null)
   const [versaoForm, setVersaoForm] = useState(0)
   const [ladoAtivo, setLadoAtivo] = useState(ladoInicial || null)
+  const [versaoPontos, setVersaoPontos] = useState(0)
+  const [erroPonto, setErroPonto] = useState('')
 
   const falhas = sala.falhas || []
   const portasFrente = exibindo.filter((p) => p.lado === 'frente')
@@ -1448,6 +1453,53 @@ export default function PainelPorta({
     setConfirmar({ tipo: 'navegar', destinoId })
   }
 
+  // O vínculo do ponto é gravado pelo endpoint granular antes do restante da
+  // porta. Assim a uniqueness do banco é validada de verdade e uma disputa
+  // entre abas devolve uma mensagem clara, com recarga da lista de pontos.
+  async function salvarComPontoNaApi(porta, dados) {
+    const usaPonto =
+      !porta.sfp && (equipamento.tipo === 'switch' || porta.lado === 'verso')
+    try {
+      if (usaPonto) {
+        await api(`/portas/${porta.id}/ponto`, {
+          metodo: 'PUT',
+          corpo: {
+            pontoId: dados.pontoRede?.pontoId || null,
+            tipoPorta: equipamento.tipo === 'switch' ? 'switch' : 'patch',
+          },
+        })
+      }
+      if (equipamento.tipo === 'patch_panel' && porta.lado === 'frente') {
+        if (dados.vinculo?.portaId) {
+          await api('/vinculos-patch', {
+            metodo: 'POST',
+            corpo: {
+              portaPatchId: porta.id,
+              portaSwitchId: dados.vinculo.portaId,
+            },
+          })
+        } else {
+          await api('/vinculos-patch', {
+            metodo: 'DELETE',
+            corpo: { portaPatchId: porta.id },
+          })
+        }
+      }
+      setErroPonto('')
+      onSalvarIndividual(porta, dados)
+    } catch (erro) {
+      const mensagem = String(erro?.message ?? 'Erro ao vincular o ponto')
+      if (/ponto acabou de ser ocupado|ponto já vinculado/i.test(mensagem)) {
+        setErroPonto('Este ponto acabou de ser ocupado. A lista foi recarregada.')
+        setVersaoPontos((atual) => atual + 1)
+      } else if (/destino acabou de ser ocupado/i.test(mensagem)) {
+        setErroPonto('Este destino acabou de ser ocupado. Escolha outra porta.')
+      } else {
+        setErroPonto(mensagem)
+      }
+    }
+  }
+
   function irParaPasso(direcao) {
     if (indicePasso < 0 || !Array.isArray(passos) || passos.length < 2) return
     const novo = (indicePasso + direcao + passos.length) % passos.length
@@ -1555,6 +1607,8 @@ export default function PainelPorta({
             <XIcon size={20} />
           </button>
         </header>
+
+        {erroPonto && <p className="seletor-ponto-erro painel-erro-ponto">{erroPonto}</p>}
 
         {temDoisLados && (
           <div className="painel-lados" role="tablist" aria-label="Lado do patch panel">
@@ -1665,10 +1719,11 @@ export default function PainelPorta({
             onRascunho={(dados) => {
               rascunhoRef.current = dados
             }}
-            onAplicar={(dados) => onSalvarIndividual(portaAtiva, dados)}
+            onAplicar={(dados) => salvarComPontoNaApi(portaAtiva, dados)}
             onCancelar={pedirParaFechar}
             onCriarPonto={() => pedirNavegacaoParaPontos(null)}
             onVerPonto={(pontoId) => pedirNavegacaoParaPontos(pontoId)}
+            versaoPontos={versaoPontos}
           />
         )}
       </aside>
@@ -1704,7 +1759,7 @@ export default function PainelPorta({
           onConfirmar={() => {
             const { destinoId } = confirmar
             if (rascunhoRef.current) {
-              onSalvarIndividual(portaAtiva, rascunhoRef.current)
+              salvarComPontoNaApi(portaAtiva, rascunhoRef.current)
             }
             setConfirmar(null)
             setSujo(false)
