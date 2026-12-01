@@ -13,6 +13,9 @@ const vazio = () => ({ salas: [], testes: [], modelos: [], config: null })
 let estado = vazio()
 let fila = Promise.resolve()
 let pendente = 0
+// Resultado da última gravação enfileirada, para a UI só confirmar sucesso
+// depois que o servidor respondeu de verdade.
+let ultimaGravacao = Promise.resolve({ ok: true })
 
 export function obterSalas() {
   return estado.salas
@@ -50,6 +53,7 @@ export function limparCache() {
   estado = vazio()
   fila = Promise.resolve()
   pendente = 0
+  ultimaGravacao = Promise.resolve({ ok: true })
 }
 
 function avisarErro(erro) {
@@ -65,13 +69,27 @@ function avisarErro(erro) {
 
 function enfileirar(tarefa) {
   pendente += 1
-  fila = fila
-    .then(tarefa)
-    .catch(avisarErro)
-    .then(() => {
-      pendente -= 1
-    })
-  return fila
+  // A fila nunca rejeita (uma falha não impede as próximas gravações), mas o
+  // resultado da tarefa é preservado em `ultimaGravacao` para quem precisa
+  // saber se o servidor realmente confirmou o salvamento.
+  const execucao = fila.then(tarefa)
+  const resultado = execucao.then(
+    (valor) => ({ ok: true, valor }),
+    (erro) => {
+      avisarErro(erro)
+      return { ok: false, erro }
+    }
+  )
+  fila = resultado.then(() => {
+    pendente -= 1
+  })
+  ultimaGravacao = resultado
+  return resultado
+}
+
+// Resolve com { ok: true } ou { ok: false, erro } da gravação mais recente.
+export function aguardarUltimaGravacao() {
+  return ultimaGravacao
 }
 
 export function agendarGravacao(colecao, dados) {

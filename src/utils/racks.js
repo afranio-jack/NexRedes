@@ -15,8 +15,11 @@ import {
   gerarPortas as gerarPortasDoFormulario,
   slotsSfpDoEquipamento,
 } from './geracaoPortas'
+import { conflitoDePosicao, posicoesOcupadasNoRack } from './ocupacaoU'
 
 export { criarPortaBase, gerarPortas as gerarPortasDoFormulario, slotsSfpDoEquipamento }
+export { alturaDoEquipamento, intervaloDoEquipamento } from './ocupacaoU'
+export { conflitoDePosicao, posicoesOcupadasNoRack }
 
 
 function criarIdItem() {
@@ -564,16 +567,30 @@ export function validarEquipamento(form, rack, equipamentoIdAtual, opcoes = {}) 
   }
 
   const posicao = Number(form.posicaoU)
+  // O cadastro atual usa 1U por equipamento; se a altura vier no formulário,
+  // a validação já considera o intervalo inteiro (início + altura - 1).
+  const alturaEquipamento =
+    Number.isInteger(Number(form.alturaU)) && Number(form.alturaU) > 0
+      ? Number(form.alturaU)
+      : 1
   if (!Number.isInteger(posicao) || posicao < 1 || posicao > rack.alturaU) {
     erros.posicaoU = `Escolha uma posição entre U1 e U${rack.alturaU}.`
-  } else if (
-    (rack.equipamentos || []).some(
-      (eq) =>
-        eq.id !== equipamentoIdAtual &&
-        Number(eq.posicaoU) === posicao
+  } else if (posicao + alturaEquipamento - 1 > rack.alturaU) {
+    erros.posicaoU = `O equipamento ocuparia até a U${
+      posicao + alturaEquipamento - 1
+    }, mas o rack vai até U${rack.alturaU}.`
+  } else {
+    const conflito = conflitoDePosicao(
+      rack,
+      posicao,
+      alturaEquipamento,
+      equipamentoIdAtual
     )
-  ) {
-    erros.posicaoU = `Já existe um equipamento na posição U${posicao}.`
+    if (conflito) {
+      erros.posicaoU = `A posição U${conflito.posicao} está ocupada por “${
+        conflito.equipamento.nome || 'outro equipamento'
+      }”.`
+    }
   }
 
   // Reduzir quantidade é permitido: a tela mostra as perdas e pede
@@ -805,8 +822,18 @@ export function criarEquipamento(salaId, rackId, dados) {
   const sala = encontrarSala(salas, salaId)
   const rack = sala && encontrarRack(sala, rackId)
   if (!rack) return null
+  // Criação idempotente: o id vem do formulário e é reutilizado em retentativas
+  // (ex.: clique duplo ou nova tentativa após falha), sem duplicar o item.
+  const id = texto(dados.id) || criarIdItem('equip')
+  const existente = encontrarEquipamentoEmRack(rack, id)
+  if (existente) {
+    // Mesmo id de uma tentativa anterior: regrava o estado atual em vez de
+    // duplicar. Assim uma retentativa após falha realmente persiste o item.
+    salvarSalas(salas)
+    return existente
+  }
   const equipamento = {
-    id: criarIdItem('equip'),
+    id,
     rackId,
     tipo: dados.tipo,
     nome: texto(dados.nome),

@@ -8,6 +8,8 @@ import { obterSalas, definirSalas, agendarGravacao } from './neon-store'
 import { migrarTiposDispositivoRemovidos } from './migracao'
 import { novoId } from './ids'
 
+export { aguardarUltimaGravacao } from './neon-store'
+
 function criarId() {
   return novoId()
 }

@@ -630,6 +630,9 @@ export async function handleApi(req, res) {
         mensagem = /identificacao/i.test(origem)
           ? 'Já existe um ponto com esta identificação.'
           : 'Este ponto acabou de ser ocupado'
+      } else if (/rack_posicao|posicao_u/i.test(origem)) {
+        mensagem =
+          'Já existe um equipamento nesta posição do rack. Recarregue e escolha outra posição U.'
       } else if (/vinculos_patch|switch_porta|destino/i.test(origem)) {
         mensagem = 'Este destino acabou de ser ocupado'
       }
