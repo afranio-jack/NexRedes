@@ -6,7 +6,7 @@
 
 import { carregarSalas, salvarSalas } from './salas'
 import { agoraISO } from './datas'
-import { calcularEstadoPorta, criarEquipamento } from './racks'
+import { calcularEstadoPorta, criarEquipamento, posicoesOcupadasNoRack } from './racks'
 import { novoId } from './ids'
 
 function criarIdItem() {
@@ -318,9 +318,7 @@ export function duplicarEquipamentoRack(salaId, rackId, equipamentoId) {
   const equipamento =
     rack && (rack.equipamentos || []).find((item) => item.id === equipamentoId)
   if (!equipamento) return null
-  const usadas = new Set(
-    (rack.equipamentos || []).map((item) => Number(item.posicaoU))
-  )
+  const usadas = posicoesOcupadasNoRack(rack)
   let posicao = 1
   while (usadas.has(posicao) && posicao <= rack.alturaU) posicao++
   if (posicao > rack.alturaU) return null // rack cheio

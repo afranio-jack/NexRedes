@@ -1,7 +1,7 @@
 // Página do rack: trilha, cabeçalho, vista frontal em U, lista de
 // equipamentos, adicionar/editar/excluir switch e patch panel.
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   RackIcon,
   SwitchIcon,
@@ -15,7 +15,7 @@ import Trilha from './Trilha'
 import RackVista from './RackVista'
 import EquipamentoModal from './EquipamentoModal'
 import ConfirmDialog from '../sala/ConfirmDialog'
-import { corDaSala } from '../../utils/salas'
+import { corDaSala, aguardarUltimaGravacao } from '../../utils/salas'
 import { aoExcluirEquipamento } from '../../utils/pontos'
 import {
   resumoRack,
@@ -147,28 +147,58 @@ export default function RackDetalhe({
 }) {
   const [modal, setModal] = useState(null) // null | { tipo, equipamento }
   const [equipParaExcluir, setEquipParaExcluir] = useState(null)
+  const salvandoRef = useRef(false)
   const equipamentos = rack.equipamentos || []
   const resumo = resumoRack(rack)
 
-  function salvarEquipamento(dados) {
-    const salvo = modal?.equipamento
-      ? editarEquipamento(sala.id, rack.id, modal.equipamento.id, dados)
-      : criarEquipamento(sala.id, rack.id, dados)
-    if (!salvo) {
+  async function salvarEquipamento(dados) {
+    if (salvandoRef.current) return { ok: false }
+    salvandoRef.current = true
+    const editando = Boolean(modal?.equipamento)
+    try {
+      const salvo = editando
+        ? editarEquipamento(sala.id, rack.id, modal.equipamento.id, dados)
+        : criarEquipamento(sala.id, rack.id, dados)
+      if (!salvo) {
+        onMostrarToast(
+          'Não foi possível salvar o equipamento. Verifique os dados e tente novamente.'
+        )
+        return { ok: false }
+      }
+
+      // O item é aplicado no cache na hora (leitura síncrona), mas o sucesso
+      // só é confirmado depois que o servidor respondeu à gravação.
+      const resultado = await aguardarUltimaGravacao()
+      if (!resultado.ok) {
+        const detalhe = String(resultado.erro?.message || '').trim()
+        onMostrarToast(
+          detalhe
+            ? `Não foi possível salvar: ${detalhe}`
+            : 'Não foi possível salvar o equipamento no servidor.'
+        )
+        // Relê do Neon para descartar o item otimista que não foi gravado.
+        onDadosAlterados?.()
+        return { ok: false }
+      }
+
       onMostrarToast(
-        'Não foi possível salvar o equipamento. Verifique os dados e tente novamente.'
+        editando
+          ? 'Equipamento atualizado com sucesso'
+          : dados.tipo === 'switch'
+            ? 'Switch adicionado com sucesso'
+            : 'Patch panel adicionado com sucesso'
       )
-      return
+      onDadosAlterados?.()
+      setModal(null)
+      return { ok: true }
+    } catch (erro) {
+      onMostrarToast(
+        `Não foi possível salvar: ${erro?.message || 'erro inesperado'}`
+      )
+      return { ok: false }
+    } finally {
+      salvandoRef.current = false
     }
-    onMostrarToast(
-      modal?.equipamento
-        ? 'Equipamento atualizado com sucesso'
-        : dados.tipo === 'switch'
-          ? 'Switch adicionado com sucesso'
-          : 'Patch panel adicionado com sucesso'
-    )
-    onDadosAlterados()
-    setModal(null)
   }
 
   function confirmarExclusao() {

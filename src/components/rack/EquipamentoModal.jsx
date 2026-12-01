@@ -2,7 +2,7 @@
 // Valida posição em U (dentro da altura do rack e não ocupada), quantidade
 // de portas e IP de gerência (IPv4).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { XIcon, SwitchIcon, PatchPanelIcon, ZapIcon } from '../icons'
 import { CampoInput, CampoSelect, CampoTextarea } from '../sala/Campo'
 import ConfirmDialog from '../sala/ConfirmDialog'
@@ -14,9 +14,11 @@ import {
 } from './opcoes'
 import {
   portasRemovidasAoRedimensionar,
+  posicoesOcupadasNoRack,
   resumoPerdasReducao,
   validarEquipamento,
 } from '../../utils/racks'
+import { novoId } from '../../utils/ids'
 import '../sala/SalaModal.css'
 import './rack.css'
 
@@ -30,9 +32,7 @@ function estadoInicial(tipo, equipamento, rack) {
   const presets = tipo === 'switch' ? PORTAS_SWITCH : PORTAS_PATCH_PANEL
   if (!equipamento) {
     // Primeira posição livre do rack como sugestão
-    const ocupadas = new Set(
-      (rack.equipamentos || []).map((eq) => Number(eq.posicaoU))
-    )
+    const ocupadas = posicoesOcupadasNoRack(rack)
     let sugerida = 1
     while (ocupadas.has(sugerida) && sugerida <= rack.alturaU) sugerida++
     return {
@@ -81,6 +81,25 @@ export default function EquipamentoModal({
   const [sujo, setSujo] = useState(false)
   const [confirmarDescarte, setConfirmarDescarte] = useState(false)
   const [reducao, setReducao] = useState(null) // { dados, perdas }
+  // Id fixo do novo equipamento: reutilizado em retentativas, para que um
+  // clique duplo ou uma nova tentativa nunca criem dois registros.
+  const [idNovo] = useState(() => novoId())
+  const [salvando, setSalvando] = useState(false)
+  const salvandoRef = useRef(false)
+
+  async function enviar(dados) {
+    if (salvandoRef.current) return
+    salvandoRef.current = true
+    setSalvando(true)
+    try {
+      const resultado = await onSalvar(dados)
+      // Em caso de falha o pai mantém o modal aberto e mostra o erro real.
+      if (resultado?.ok === false) return
+    } finally {
+      salvandoRef.current = false
+      setSalvando(false)
+    }
+  }
 
   function atualizar(chave, valor) {
     setSujo(true)
@@ -89,6 +108,7 @@ export default function EquipamentoModal({
   }
 
   function pedirParaFechar() {
+    if (salvandoRef.current) return
     if (sujo) setConfirmarDescarte(true)
     else onFechar()
   }
@@ -98,7 +118,12 @@ export default function EquipamentoModal({
     const scrollAnterior = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     function aoTeclar(event) {
-      if (event.key === 'Escape' && !confirmarDescarte && !reducao) {
+      if (
+        event.key === 'Escape' &&
+        !confirmarDescarte &&
+        !reducao &&
+        !salvandoRef.current
+      ) {
         event.preventDefault()
         pedirParaFechar()
       }
@@ -113,6 +138,8 @@ export default function EquipamentoModal({
   function aoSubmeter(event) {
     event.preventDefault()
     const dados = {
+      // Na edição usa o id do próprio item; na criação, o id fixo do modal.
+      id: equipamento?.id ?? idNovo,
       tipo,
       nome: form.nome,
       modelo: form.modelo,
@@ -143,14 +170,10 @@ export default function EquipamentoModal({
         return
       }
     }
-    onSalvar(dados)
+    enviar(dados)
   }
 
-  const posicoesOcupadas = new Set(
-    (rack.equipamentos || [])
-      .filter((eq) => eq.id !== equipamento?.id)
-      .map((eq) => Number(eq.posicaoU))
-  )
+  const posicoesOcupadas = posicoesOcupadasNoRack(rack, equipamento?.id)
 
   return (
     <div
@@ -330,15 +353,22 @@ export default function EquipamentoModal({
               type="button"
               className="btn-modal secundario"
               onClick={pedirParaFechar}
+              disabled={salvando}
             >
               Cancelar
             </button>
-            <button type="submit" className="btn-modal primario">
-              {editando
-                ? 'Salvar alterações'
-                : eSwitch
-                  ? 'Adicionar switch'
-                  : 'Adicionar patch panel'}
+            <button
+              type="submit"
+              className="btn-modal primario"
+              disabled={salvando}
+            >
+              {salvando
+                ? 'Salvando…'
+                : editando
+                  ? 'Salvar alterações'
+                  : eSwitch
+                    ? 'Adicionar switch'
+                    : 'Adicionar patch panel'}
             </button>
           </footer>
         </form>
@@ -354,7 +384,7 @@ export default function EquipamentoModal({
           onConfirmar={() => {
             const dados = { ...reducao.dados, confirmarReducao: true }
             setReducao(null)
-            onSalvar(dados)
+            enviar(dados)
           }}
           onCancelar={() => setReducao(null)}
         />
