@@ -788,13 +788,21 @@ function FormIndividual({
     onDirty?.(true)
   }
 
-  function aoAlterarPonto(pontoId) {
-    const ponto = (sala.pontos || []).find((item) => item.id === pontoId)
+  function aoAlterarPonto(selecionado) {
+    // O seletor manda o ponto completo (pode ser de outra sala); o id também
+    // é aceito para chamadas antigas.
+    const ponto =
+      selecionado && typeof selecionado === 'object' ? selecionado : null
+    const pontoId = ponto ? ponto.id : selecionado || null
+    const cadastrado =
+      ponto ||
+      (sala.pontos || []).find((item) => item.id === pontoId) ||
+      null
     setForm((atual) => ({
       ...atual,
       pontoId,
-      pontoIdentificacao: ponto?.identificacao || '',
-      pontoLocal: ponto?.local || '',
+      pontoIdentificacao: cadastrado?.identificacao || '',
+      pontoLocal: cadastrado?.local || '',
     }))
     setErroSfp('')
     onDirty?.(true)
@@ -931,6 +939,7 @@ function FormIndividual({
           onCriarPonto={onCriarPonto}
           onVerPonto={onVerPonto}
           versao={versaoPontos}
+          tipoEquipamento={equipamento.tipo}
         />
       </Secao>
       )}

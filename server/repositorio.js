@@ -1744,8 +1744,8 @@ function conflito(mensagem) {
   return erro
 }
 
-function rotuloUso(linha) {
-  if (linha.porta_switch_id) {
+function portaEmUso(linha, tipoPorta) {
+  if (tipoPorta === 'switch' && linha.porta_switch_id) {
     return {
       tipoPorta: 'switch',
       portaId: linha.porta_switch_id,
@@ -1755,7 +1755,7 @@ function rotuloUso(linha) {
       descricao: `Em uso em ${linha.nome_switch || 'Switch'} · Porta ${linha.numero_switch}`,
     }
   }
-  if (linha.porta_patch_id) {
+  if (tipoPorta === 'patch' && linha.porta_patch_id) {
     return {
       tipoPorta: 'patch',
       portaId: linha.porta_patch_id,
@@ -1769,17 +1769,25 @@ function rotuloUso(linha) {
   return null
 }
 
+function rotuloUso(linha) {
+  return portaEmUso(linha, 'switch') || portaEmUso(linha, 'patch')
+}
+
 // Lista os pontos do usuário com o estado de uso lido do banco (JOIN), sem
-// depender do cache do navegador.
+// depender do cache do navegador. O mesmo ponto pode ocupar uma porta de
+// switch E uma porta de patch panel (os dois lados da cadeia); por isso o
+// retorno separa `portasVinculadas.switch` e `portasVinculadas.patch`.
 export async function listarPontos(usuarioId) {
   const resultado = await sql(
     `SELECT pr.id, pr.identificacao, pr.local, pr.sala_id, pr.categoria_cabo,
-            pr.observacoes, pr.criado_em,
+            pr.observacoes, pr.criado_em, s.nome AS sala_nome,
             sp.id AS porta_switch_id, sp.numero AS numero_switch,
             sw.id AS switch_id, sw.nome AS nome_switch,
             pp.id AS porta_patch_id, pp.numero AS numero_patch, pp.lado AS lado_patch,
             pt.id AS patch_panel_id, pt.nome AS nome_patch
      FROM pontos_rede pr
+     LEFT JOIN salas s
+       ON s.id = pr.sala_id AND s.usuario_id = pr.usuario_id
      LEFT JOIN switch_portas sp
        ON sp.ponto_id = pr.id AND sp.usuario_id = pr.usuario_id
      LEFT JOIN switches sw
@@ -1792,17 +1800,27 @@ export async function listarPontos(usuarioId) {
      ORDER BY lower(pr.identificacao), pr.id`,
     [usuarioId]
   )
-  return linhas(resultado).map((linha) => ({
-    id: linha.id,
-    identificacao: linha.identificacao,
-    local: linha.local || '',
-    salaId: linha.sala_id,
-    categoriaCabo: linha.categoria_cabo || '',
-    observacoes: linha.observacoes || '',
-    criadoEm: paraISO(linha.criado_em),
-    emUso: Boolean(linha.porta_switch_id || linha.porta_patch_id),
-    portaVinculada: rotuloUso(linha),
-  }))
+  return linhas(resultado).map((linha) => {
+    const portasVinculadas = {
+      switch: portaEmUso(linha, 'switch'),
+      patch: portaEmUso(linha, 'patch'),
+    }
+    return {
+      id: linha.id,
+      identificacao: linha.identificacao,
+      local: linha.local || '',
+      salaId: linha.sala_id,
+      salaNome: linha.sala_nome || '',
+      categoriaCabo: linha.categoria_cabo || '',
+      observacoes: linha.observacoes || '',
+      criadoEm: paraISO(linha.criado_em),
+      portaSwitch: linha.numero_switch ?? null,
+      portaPatch: linha.numero_patch ?? null,
+      portasVinculadas,
+      emUso: Boolean(portasVinculadas.switch || portasVinculadas.patch),
+      portaVinculada: portasVinculadas.switch || portasVinculadas.patch,
+    }
+  })
 }
 
 // Vincula, troca ou remove o ponto de uma porta RJ45. Tudo em uma transação:
@@ -1855,13 +1873,13 @@ export async function definirPontoNaPorta(usuarioId, portaId, pontoId, tipoPorta
     )
     if (!ponto) throw erroHttp(404, 'Ponto de rede não encontrado')
 
+    // A cadeia do ponto usa UMA porta de cada lado (patch panel + switch).
+    // O conflito, portanto, só existe se o ponto já ocupa outra porta da
+    // MESMA tabela/lado; estar no verso do patch não impede o switch.
     const ocupante = primeiraLinha(
       await cliente.query(
-        `SELECT p.id FROM switch_portas p
-         WHERE p.ponto_id = $1 AND p.id <> $2 AND p.usuario_id = $3
-         UNION ALL
-         SELECT p.id FROM patch_panel_portas p
-         WHERE p.ponto_id = $1 AND p.id <> $2 AND p.usuario_id = $3
+        `SELECT id FROM ${tabela}
+         WHERE ponto_id = $1 AND id <> $2 AND usuario_id = $3
          LIMIT 1`,
         [idPonto, idPorta, usuarioId]
       )

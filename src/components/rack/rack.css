@@ -2699,6 +2699,12 @@ button.cadeia-item.clicavel:hover {
   font-size: 13px;
 }
 
+.seletor-ponto-carregando {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .seletor-ponto-cartao {
   display: flex;
   align-items: flex-start;
