@@ -37,9 +37,15 @@ export default function SalaDetalhe({
   onGerarEtiquetas,
 }) {
   const [aba, setAba] = useState('visao_geral')
-  const [rackAbertoId, setRackAbertoId] = useState(null)
-  const [equipamentoAbertoId, setEquipamentoAbertoId] = useState(null)
-  const [portaDestaqueId, setPortaDestaqueId] = useState(null)
+  // Inicia já no nível pedido pelo foco (links de pontos/equipamentos) para
+  // não desenhar o cabeçalho da sala por um frame antes de abrir o rack.
+  const [rackAbertoId, setRackAbertoId] = useState(() => focoInicial?.rackId || null)
+  const [equipamentoAbertoId, setEquipamentoAbertoId] = useState(
+    () => focoInicial?.equipamentoId || null
+  )
+  const [portaDestaqueId, setPortaDestaqueId] = useState(
+    () => focoInicial?.portaId || null
+  )
   const [toast, setToast] = useState(null)
 
   const Icone = iconeSala(sala.icone)
@@ -55,6 +61,12 @@ export default function SalaDetalhe({
           (item) => item.id === equipamentoAbertoId
         ) || null
       : null
+
+  // Nível da sala = abas "Visão geral"/"Racks". Qualquer nível abaixo disso
+  // (rack, switch, patch panel, porta...) já traz a própria trilha e o botão
+  // de voltar, então o cabeçalho da sala não é renderizado. Derivar dos itens
+  // abertos evita ajustes manuais em telas novas dentro do rack.
+  const noNivelDaSala = !rackAberto && !equipamentoAberto
 
   // Abertura com foco vinda de fora (cadeia do ponto, painel do ponto ou
   // tela Equipamentos): abre direto na página do equipamento (destacando a
@@ -111,38 +123,42 @@ export default function SalaDetalhe({
 
   return (
     <main className="dash-main detalhe">
-      <button
-        type="button"
-        className="detalhe-voltar"
-        onClick={onVoltar}
-      >
-        <ArrowLeftIcon size={16} />
-        Voltar às salas
-      </button>
+      {noNivelDaSala && (
+        <>
+          <button
+            type="button"
+            className="detalhe-voltar"
+            onClick={onVoltar}
+          >
+            <ArrowLeftIcon size={16} />
+            Voltar às salas
+          </button>
 
-      <header
-        className="detalhe-cabecalho"
-        style={{ '--room-color': corDaSala(sala.cor) }}
-      >
-        <span className="detalhe-icone" aria-hidden="true">
-          <Icone size={30} />
-        </span>
-        <div className="detalhe-titulos">
-          <h1>{sala.nome}</h1>
-          <p>
-            {sala.codigo} · {sala.tipo}
-            {sala.responsavel ? ` · Responsável: ${sala.responsavel}` : ''}
-          </p>
-        </div>
-        <span className={`room-badge ${statusInfo.className}`}>
-          <span className="badge-dot" aria-hidden="true"></span>
-          {statusInfo.label}
-        </span>
-        <button type="button" className="detalhe-editar" onClick={onEditar}>
-          <PencilIcon size={16} />
-          Editar sala
-        </button>
-      </header>
+          <header
+            className="detalhe-cabecalho"
+            style={{ '--room-color': corDaSala(sala.cor) }}
+          >
+            <span className="detalhe-icone" aria-hidden="true">
+              <Icone size={30} />
+            </span>
+            <div className="detalhe-titulos">
+              <h1>{sala.nome}</h1>
+              <p>
+                {sala.codigo} · {sala.tipo}
+                {sala.responsavel ? ` · Responsável: ${sala.responsavel}` : ''}
+              </p>
+            </div>
+            <span className={`room-badge ${statusInfo.className}`}>
+              <span className="badge-dot" aria-hidden="true"></span>
+              {statusInfo.label}
+            </span>
+            <button type="button" className="detalhe-editar" onClick={onEditar}>
+              <PencilIcon size={16} />
+              Editar sala
+            </button>
+          </header>
+        </>
+      )}
 
       {equipamentoAberto ? (
         equipamentoAberto.tipo === 'switch' ? (
