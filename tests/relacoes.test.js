@@ -6,36 +6,18 @@ import { carregarSalas, salvarSalas } from '../server/repositorio.js'
 
 const temBanco = Boolean(envVar('DATABASE_URL'))
 
-function portaRj45(numero, sobre = {}) {
+function portaComum(numero, sobre = {}) {
   return {
     id: randomUUID(),
     numero,
-    sfp: false,
     estado: 'ativa',
     dispositivoConectado: { tipo: '', nome: '', mac: '', ip: '' },
     pontoRede: { pontoId: null, identificacao: '', local: '' },
     vinculo: null,
-    conexaoSwitch: null,
     categoriaCabo: '',
     velocidade: 'auto',
     poe: 'desligado',
     historico: [],
-    ...sobre,
-  }
-}
-
-function slotSfp(numero, sobre = {}) {
-  return {
-    ...portaRj45(numero, {}),
-    sfp: true,
-    padraoSlot: 'sfp_plus',
-    modulo: {
-      presente: true,
-      tipo: 'dac',
-      velocidade: '10gbps',
-      conector: '',
-      alcance: '',
-    },
     ...sobre,
   }
 }
@@ -47,8 +29,7 @@ function equipamento(tipo, nome, portas, sobre = {}) {
     tipo,
     nome,
     modelo: '',
-    quantidadePortas: tipo === 'switch' ? 2 : 2,
-    quantidadeSlotsSfp: tipo === 'switch' ? 2 : 0,
+    quantidadePortas: portas.length,
     posicaoU: 1,
     ipGerencia: '',
     categoriaCaboPadrao: 'Cat6',
@@ -58,7 +39,7 @@ function equipamento(tipo, nome, portas, sobre = {}) {
   }
 }
 
-test('salvar/carregar preserva slots, conexão SFP, vínculo do patch e ponto por id', { skip: !temBanco }, async () => {
+test('salvar/carregar preserva portas comuns, vínculo do patch e ponto por id', { skip: !temBanco }, async () => {
   const usuarioId = randomUUID()
   const login = `teste${randomUUID().slice(0, 8)}`
   try {
@@ -75,38 +56,24 @@ test('salvar/carregar preserva slots, conexão SFP, vínculo do patch e ponto po
     const ppId = randomUUID()
     const pontoId = randomUUID()
 
-    const rjA = portaRj45(1)
-    const slotA = slotSfp(1)
-    const rjB = portaRj45(1)
-    const slotB = slotSfp(1)
-
-    slotA.conexaoSwitch = {
-      portaId: slotB.id,
-      equipamentoId: switchBId,
-      nomeSwitch: 'Switch B',
-      numeroSlot: 1,
-    }
-    slotB.conexaoSwitch = {
-      portaId: slotA.id,
-      equipamentoId: switchAId,
-      nomeSwitch: 'Switch A',
-      numeroSlot: 1,
-    }
+    const rjA1 = portaComum(1)
+    const rjA2 = portaComum(2)
+    const rjB1 = portaComum(1)
 
     const frente = {
-      ...portaRj45(1),
+      ...portaComum(1),
       lado: 'frente',
-      vinculo: { equipamentoId: switchAId, portaId: rjA.id, lado: null },
+      vinculo: { equipamentoId: switchAId, portaId: rjA1.id, lado: null },
     }
-    const verso = { ...portaRj45(1), lado: 'verso' }
+    const verso = { ...portaComum(1), lado: 'verso' }
     verso.pontoRede.pontoId = pontoId
 
-    const switchA = equipamento('switch', 'Switch A', [rjA, slotA], {
+    const switchA = equipamento('switch', 'Switch A', [rjA1, rjA2], {
       id: switchAId,
       rackId,
       posicaoU: 1,
     })
-    const switchB = equipamento('switch', 'Switch B', [rjB, slotB], {
+    const switchB = equipamento('switch', 'Switch B', [rjB1], {
       id: switchBId,
       rackId,
       posicaoU: 2,
@@ -115,8 +82,6 @@ test('salvar/carregar preserva slots, conexão SFP, vínculo do patch e ponto po
       id: ppId,
       rackId,
       posicaoU: 3,
-      quantidadePortas: 2,
-      quantidadeSlotsSfp: 0,
     })
 
     const sala = {
@@ -161,30 +126,36 @@ test('salvar/carregar preserva slots, conexão SFP, vínculo do patch e ponto po
     const b = equip.find((item) => item.id === switchBId)
     const pp = equip.find((item) => item.id === ppId)
 
-    const slotASalvo = a.portas.find((porta) => porta.sfp)
-    const slotBSalvo = b.portas.find((porta) => porta.sfp)
-    assert.equal(slotASalvo.conexaoSwitch.portaId, slotB.id)
-    assert.equal(slotBSalvo.conexaoSwitch.portaId, slotA.id)
-    assert.equal(slotASalvo.modulo.velocidade, '10gbps')
+    // Portas comuns dos switches continuam intactas (numeração 1..N).
+    assert.deepEqual(
+      a.portas.map((porta) => porta.numero),
+      [1, 2]
+    )
+    assert.deepEqual(
+      b.portas.map((porta) => porta.numero),
+      [1]
+    )
 
+    // O vínculo do patch panel (frente) é espelhado na porta do switch.
     const frenteSalva = pp.portas.find((porta) => porta.lado === 'frente')
-    assert.equal(frenteSalva.vinculo.portaId, rjA.id)
-    const rjASalvo = a.portas.find((porta) => !porta.sfp)
-    assert.equal(rjASalvo.vinculo.portaId, frente.id)
+    assert.equal(frenteSalva.vinculo.portaId, rjA1.id)
+    const rjA1Salvo = a.portas.find((porta) => porta.id === rjA1.id)
+    assert.equal(rjA1Salvo.vinculo.portaId, frente.id)
 
+    // O ponto de rede sobrevive pelo id, com o local preservado.
     const pontoSalvo = salaSalva.pontos.find((item) => item.id === pontoId)
     assert.equal(pontoSalvo.local, 'Secretaria, parede 2')
-    const rjBSalvo = b.portas.find((porta) => !porta.sfp)
-    assert.equal(pp.portas.find((porta) => porta.lado === 'verso').pontoRede.pontoId, pontoId)
-    assert.equal(rjBSalvo.pontoRede.pontoId, null)
+    const versoSalvo = pp.portas.find((porta) => porta.lado === 'verso')
+    assert.equal(versoSalvo.pontoRede.pontoId, pontoId)
+    const rjB1Salvo = b.portas.find((porta) => porta.id === rjB1.id)
+    assert.equal(rjB1Salvo.pontoRede.pontoId, null)
 
-    // O banco também tem os registros relacionais.
-    const conexoes = await sql('SELECT * FROM conexoes_switch WHERE usuario_id = $1', [usuarioId])
-    const vinculos = await sql('SELECT * FROM vinculos_patch WHERE usuario_id = $1', [usuarioId])
-    const slots = await sql('SELECT * FROM sfp_slots WHERE usuario_id = $1', [usuarioId])
-    assert.equal(conexoes.rowCount, 1)
+    // O banco também tem o registro relacional do vínculo do patch panel.
+    const vinculos = await sql(
+      'SELECT * FROM vinculos_patch WHERE usuario_id = $1',
+      [usuarioId]
+    )
     assert.equal(vinculos.rowCount, 1)
-    assert.equal(slots.rowCount, 2)
   } finally {
     await sql('DELETE FROM usuarios WHERE id = $1', [usuarioId])
   }

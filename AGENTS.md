@@ -8,6 +8,7 @@ UI e textos de commit em pt-BR.
 - `npm run dev` — dev server (verificação manual das telas).
 - `npm run build` — produção; o script chama `node ./node_modules/vite/bin/vite.js build` de propósito, não "corrigir".
 - `npm run preview` — serve o `dist/`.
+- `npm run db:migrate` / `db:status` / `db:dry-run` — migrations do Neon. `npm run db:rollback` executa explicitamente um `.down.sql` de `server/migrations/rollback/` em transação; fazer backup antes.
 - Não há lint/typecheck/testes: verificar com build + dev server.
 - `.gitignore` cobre só `.env`; `node_modules/` e `dist/` continuam commitados (problema conhecido). Não rodar `npm install`/`npm update` sem necessidade; não commitar artefatos de build sem pedir.
 
@@ -48,11 +49,11 @@ UI e textos de commit em pt-BR.
 
 ## Racks — regras que não são óbvias
 
-- Modelo: Rack `{id,salaId,nome,alturaU,localizacao,observacoes,equipamentos}`; Equipamento `{id,rackId,tipo switch|patch_panel,nome,modelo,quantidadePortas,quantidadeUplink,posicaoU,ipGerencia,categoriaCaboPadrao,observacoes,portas}` (1U fixo); Porta `{id,numero,lado frente|verso (PP: 2N registros),sfp,nome,estado,dispositivoConectado,pontoRede,vinculo{equipamentoId,portaId,lado},categoriaCabo,comprimentoM,velocidade,poe,vlanNativa,vlansPermitidas,uplink,ultimoTeste,falhaId,observacao}`. Cor/estado VISUAL nunca é salvo.
-- `calcularEstadoPorta` (prioridade real): bloqueada > critica > atencao > uplink > livre > certificada > aguardando. Cores/ícones em `rack/opcoes.js` (`ESTADOS_PORTA`).
+- Modelo: Rack `{id,salaId,nome,alturaU,localizacao,observacoes,equipamentos}`; Equipamento `{id,rackId,tipo switch|patch_panel,nome,modelo,quantidadePortas,posicaoU,ipGerencia,categoriaCaboPadrao,observacoes,portas}` (1U fixo); Porta `{id,numero,lado frente|verso (PP: 2N registros),nome,estado,dispositivoConectado,pontoRede,vinculo{equipamentoId,portaId,lado},categoriaCabo,comprimentoM,velocidade,poe,vlanNativa,vlansPermitidas,ultimoTeste,falhaId,observacao}`. Cor/estado VISUAL nunca é salvo.
+- `calcularEstadoPorta` (prioridade real): bloqueada > critica > atencao > livre > certificada > aguardando. Cores/ícones em `rack/opcoes.js` (`ESTADOS_PORTA`).
 - Vínculos são bidirecionais e espelhados (`salvarPorta` desfaz o antigo dos dois lados e sincroniza categoria de cabo); dropdowns só oferecem portas livres.
 - "Registrar falha nesta porta" cria em `sala.falhas` (alvo `EQUIP / porta N`) + `porta.falhaId`; resolver na aba Falhas normaliza a porta. Excluir equipamento/rack desfaz vínculos e remove falhas ATIVAS de porta (resolvidas ficam como histórico).
-- Reduzir portas/uplinks é bloqueado se houver dados acima do novo limite (`portaBloqueanteReducao`, validação de SFP em `validarEquipamento`). Teclado: setas navegam na faixa (roving tabindex), Enter abre painel, Esc fecha painel/modais.
+- Reduzir a quantidade de portas é bloqueado se houver dados acima do novo limite (`portaBloqueanteReducao`, validado em `validarEquipamento` apenas para `quantidadePortas`). Teclado: setas navegam na faixa (roving tabindex), Enter abre painel, Esc fecha painel/modais.
 
 ## Cores e logo
 

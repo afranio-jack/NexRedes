@@ -24,7 +24,6 @@ import {
   editarEquipamento,
   excluirEquipamento,
   impactosExclusaoEquipamento,
-  slotsSfpDoEquipamento,
 } from '../../utils/racks'
 import './rack.css'
 
@@ -76,9 +75,6 @@ function EquipamentoItem({
           <p>
             {eSwitch
               ? `${equipamento.quantidadePortas} portas` +
-                (slotsSfpDoEquipamento(equipamento) > 0
-                  ? ` + ${slotsSfpDoEquipamento(equipamento)} slots SFP`
-                  : '') +
                 (equipamento.modelo ? ` · ${equipamento.modelo}` : '') +
                 (equipamento.ipGerencia ? ` · ${equipamento.ipGerencia}` : '')
               : `${equipamento.quantidadePortas} portas · ${

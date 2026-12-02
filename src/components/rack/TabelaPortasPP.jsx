@@ -24,7 +24,6 @@ const ORDEM_STATUS = [
   'critica',
   'atencao',
   'bloqueada',
-  'uplink',
   'aguardando',
   'certificada',
   'livre',

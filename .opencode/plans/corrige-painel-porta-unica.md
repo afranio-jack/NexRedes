@@ -28,7 +28,7 @@
 
 ### 2. Ajustes do modo porta única (decisão: manter drawer atual + ajustes) — `PainelPorta.jsx`
 - Título do drawer: `Porta {n} ({Frente|Verso})` — trocar ` · ${ROTULO_LADO[...]}` por
-  ` (${ROTULO_LADO[...]})`; manter sufixo `(SFP)` quando existir.
+  ` (${ROTULO_LADO[...]})`.
 - Subtítulo abaixo do título: `<p>{Switch|Patch panel} - {equipamento.nome}</p>`
   (CSS já existe: `.porta-painel-cabecalho p` em rack.css:1170 — nenhuma mudança de CSS).
 - Rodapé do `FormIndividual`: botão "Aplicar alterações" → **"Salvar"**.

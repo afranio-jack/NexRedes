@@ -1,29 +1,40 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { gerarPortas, slotsSfpDoEquipamento } from '../src/utils/geracaoPortas.js'
+import { gerarPortas } from '../src/utils/geracaoPortas.js'
 
-test('switch gera todas as portas RJ45 a partir do valor atual do formulário', () => {
-  // O select devolve texto ("48"), como acontece no navegador.
+// O select do navegador devolve texto ("48"); a geração deve funcionar igual.
+for (const quantidade of [8, 16, 24, 48]) {
+  test(`switch com ${quantidade} portas gera a numeração 1..${quantidade}`, () => {
+    const portas = gerarPortas({
+      tipo: 'switch',
+      quantidadePortas: String(quantidade),
+    })
+
+    assert.equal(portas.length, quantidade)
+    assert.deepEqual(
+      portas.map((porta) => porta.numero),
+      Array.from({ length: quantidade }, (_, indice) => indice + 1)
+    )
+    assert.ok(portas.every((porta) => porta.lado === null))
+    assert.ok(portas.every((porta) => !('sfp' in porta)))
+    assert.equal(new Set(portas.map((porta) => porta.id)).size, portas.length)
+  })
+}
+
+test('switch ignora campos legados de slots/uplink e gera só as portas comuns', () => {
   const portas = gerarPortas({
     tipo: 'switch',
-    quantidadePortas: '48',
+    quantidadePortas: '24',
     quantidadeSlotsSfp: '4',
+    quantidadeUplink: '2',
   })
 
-  const rj45 = portas.filter((porta) => !porta.sfp)
-  const sfp = portas.filter((porta) => porta.sfp)
-
-  assert.equal(rj45.length, 48)
-  assert.equal(sfp.length, 4)
+  assert.equal(portas.length, 24)
   assert.deepEqual(
-    rj45.map((porta) => porta.numero),
-    Array.from({ length: 48 }, (_, indice) => indice + 1)
+    portas.map((porta) => porta.numero),
+    Array.from({ length: 24 }, (_, indice) => indice + 1)
   )
-  assert.deepEqual(
-    sfp.map((porta) => porta.numero),
-    [1, 2, 3, 4]
-  )
-  assert.equal(new Set(portas.map((porta) => porta.id)).size, portas.length)
+  assert.ok(portas.every((porta) => !('sfp' in porta)))
 })
 
 test('patch panel gera frente e verso com a quantidade escolhida e a categoria do cabo', () => {
@@ -48,11 +59,5 @@ test('patch panel gera frente e verso com a quantidade escolhida e a categoria d
     frente.map((porta) => porta.numero)
   )
   assert.ok(portas.every((porta) => porta.categoriaCabo === 'Cat6'))
-})
-
-test('slots SFP usam o campo atual e aceitam o legado quantidadeUplink', () => {
-  assert.equal(slotsSfpDoEquipamento({ quantidadeSlotsSfp: '6' }), 6)
-  assert.equal(slotsSfpDoEquipamento({ quantidadeUplink: '2' }), 2)
-  assert.equal(slotsSfpDoEquipamento({ quantidadeSlotsSfp: 0 }), 0)
-  assert.equal(slotsSfpDoEquipamento({}), 0)
+  assert.ok(portas.every((porta) => !('sfp' in porta)))
 })

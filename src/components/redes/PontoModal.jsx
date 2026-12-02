@@ -91,9 +91,7 @@ export default function PontoModal({ salas, ponto, onFechar, onSalvar }) {
   const portasSwitch = useMemo(
     () =>
       switchAtual
-        ? (switchAtual.portas || [])
-            .filter((porta) => !porta.sfp)
-            .sort((a, b) => a.numero - b.numero)
+        ? (switchAtual.portas || []).slice().sort((a, b) => a.numero - b.numero)
         : [],
     [switchAtual]
   )
@@ -109,9 +107,6 @@ export default function PontoModal({ salas, ponto, onFechar, onSalvar }) {
     }
     const vinculo = porta.vinculo ? descricaoVinculo(salaAtual, porta) : ''
     if (vinculo) return `ligada a ${vinculo}`
-    if (porta.uplink?.ativo) {
-      return `uplink${porta.uplink.destino ? ` para ${porta.uplink.destino}` : ''}`
-    }
     if (porta.dispositivoConectado?.tipo || porta.dispositivoConectado?.nome) {
       return 'dispositivo conectado'
     }
