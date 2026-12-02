@@ -55,15 +55,68 @@ const COLUNAS = [
   { chave: 'ultimoTeste', label: 'Último teste' },
 ]
 
-// { nome, rack } do equipamento dentro da sala
-function equipInfo(sala, equipamentoId) {
-  for (const rack of sala.racks || []) {
-    const equipamento = (rack.equipamentos || []).find(
-      (item) => item.id === equipamentoId
-    )
-    if (equipamento) return { nome: equipamento.nome, rack }
+// Índices globais da topologia. A cadeia de um ponto pode atravessar salas
+// (racks compartilhados), então a busca é feita pelos ids dos vínculos,
+// nunca pela sala do ponto.
+function indexarTopologia(salas) {
+  const racksPorId = new Map()
+  const equipamentosPorId = new Map()
+  const portasPorId = new Map()
+
+  for (const sala of salas) {
+    for (const rack of sala.racks || []) {
+      racksPorId.set(rack.id, { rack, sala })
+      for (const equipamento of rack.equipamentos || []) {
+        equipamentosPorId.set(equipamento.id, { equipamento, rack, sala })
+        for (const porta of equipamento.portas || []) {
+          portasPorId.set(porta.id, { porta, equipamento, rack, sala })
+        }
+      }
+    }
   }
-  return { nome: '', rack: null }
+
+  return { racksPorId, equipamentosPorId, portasPorId }
+}
+
+// Resolve equipamento, porta e rack a partir dos ids salvos no ponto.
+// O id da porta também serve de fallback quando o id do equipamento não veio.
+function resolverVinculoDoPonto(
+  ponto,
+  chaveEquipamentoId,
+  chavePortaId,
+  chaveNumeroPorta,
+  topologia
+) {
+  const portaInfo = ponto[chavePortaId]
+    ? topologia.portasPorId.get(ponto[chavePortaId])
+    : null
+  const equipamentoInfo =
+    (ponto[chaveEquipamentoId] &&
+      topologia.equipamentosPorId.get(ponto[chaveEquipamentoId])) ||
+    (portaInfo &&
+      topologia.equipamentosPorId.get(portaInfo.equipamento.id)) ||
+    null
+
+  if (!equipamentoInfo) {
+    return { equipamento: null, porta: null, rack: null }
+  }
+
+  const numeroPorta = ponto[chaveNumeroPorta]
+  const porta =
+    (portaInfo &&
+      portaInfo.equipamento.id === equipamentoInfo.equipamento.id &&
+      portaInfo.porta) ||
+    (numeroPorta != null
+      ? (equipamentoInfo.equipamento.portas || []).find(
+          (item) => item.numero === numeroPorta
+        ) || null
+      : null)
+  const rack =
+    topologia.racksPorId.get(equipamentoInfo.equipamento.rackId)?.rack ||
+    equipamentoInfo.rack ||
+    null
+
+  return { equipamento: equipamentoInfo.equipamento, porta, rack }
 }
 
 function badgeUltimoTeste(ultimo) {
@@ -106,6 +159,7 @@ export default function Pontos({
   const [excluirEmLote, setExcluirEmLote] = useState(false)
   const [lote, setLote] = useState(null) // null | 'status' | 'mover'
   const abriuNovoRef = useRef(false)
+  const avisadosRackRef = useRef(new Set())
 
   // Vindo do seletor de ponto de uma porta: abre o modal de criação uma vez.
   useEffect(() => {
@@ -114,25 +168,70 @@ export default function Pontos({
     setModal({ ponto: null })
   }, [abrirNovo])
 
+  const topologia = useMemo(() => indexarTopologia(salas), [salas])
+
   const todos = useMemo(() => {
     return listarTodosPontos(salas).map((ponto) => {
       const doPonto = testes
         .filter((teste) => teste.pontoId === ponto.id)
         .sort((a, b) => (a.dataHora < b.dataHora ? 1 : -1))
-      const pp = equipInfo(ponto.sala, ponto.patchPanelId)
-      const sw = equipInfo(ponto.sala, ponto.switchId)
+      const pp = resolverVinculoDoPonto(
+        ponto,
+        'patchPanelId',
+        'portaPatchPanelId',
+        'portaPatchPanel',
+        topologia
+      )
+      const sw = resolverVinculoDoPonto(
+        ponto,
+        'switchId',
+        'portaSwitchId',
+        'portaSwitch',
+        topologia
+      )
+      const rack = pp.rack || sw.rack || null
+      const racksDivergentes =
+        pp.rack && sw.rack && pp.rack.id !== sw.rack.id
+          ? {
+              patchPanel: pp.rack.nome,
+              patchPanelRackId: pp.rack.id,
+              switch: sw.rack.nome,
+              switchRackId: sw.rack.id,
+            }
+          : null
       return {
         ponto,
         sala: ponto.sala,
-        patchPanel: pp.nome,
-        rack: pp.rack ? pp.rack.nome : '',
-        rackId: pp.rack ? pp.rack.id : null,
-        switchNome: sw.nome,
+        patchPanel: pp.equipamento ? pp.equipamento.nome : '',
+        patchPanelId: pp.equipamento ? pp.equipamento.id : null,
+        portaPatchPanel:
+          pp.porta?.numero ?? ponto.portaPatchPanel ?? null,
+        rack: rack ? rack.nome : '',
+        rackId: rack ? rack.id : null,
+        switchNome: sw.equipamento ? sw.equipamento.nome : '',
+        switchId: sw.equipamento ? sw.equipamento.id : null,
+        portaSwitch: sw.porta?.numero ?? ponto.portaSwitch ?? null,
+        racksDivergentes,
         ultimo: doPonto[0] || null,
-        conectado: Boolean(ponto.patchPanelId && ponto.switchId),
+        conectado: Boolean(pp.equipamento && sw.equipamento),
       }
     })
-  }, [salas, testes])
+  }, [salas, testes, topologia])
+
+  // Divergência entre o rack do patch panel e o do switch: o patch panel
+  // prevalece na exibição, mas a inconsistência fica visível no console.
+  useEffect(() => {
+    for (const item of todos) {
+      if (!item.racksDivergentes) continue
+      const chave = `${item.ponto.id}:${item.racksDivergentes.patchPanelRackId}:${item.racksDivergentes.switchRackId}`
+      if (avisadosRackRef.current.has(chave)) continue
+      avisadosRackRef.current.add(chave)
+      console.warn(
+        `[NexRedes] Ponto ${item.ponto.identificacao}: patch panel e switch estão em racks diferentes; usando o rack do patch panel.`,
+        item.racksDivergentes
+      )
+    }
+  }, [todos])
 
   const resumo = useMemo(() => {
     const contagem = { PASS: 0, FAIL: 0, SEM_TESTE: 0 }
@@ -178,7 +277,7 @@ export default function Pontos({
 
   const visiveis = useMemo(() => {
     const termo = busca.trim().toLowerCase()
-    const filtradas = todos.filter(({ ponto, sala, patchPanel, rack, switchNome, ultimo, rackId }) => {
+    const filtradas = todos.filter(({ ponto, sala, patchPanel, patchPanelId, rack, switchNome, ultimo, rackId }) => {
       if (termo) {
         const alvo = [
           ponto.identificacao,
@@ -194,10 +293,7 @@ export default function Pontos({
       }
       if (salaFiltro !== 'todos' && sala.id !== salaFiltro) return false
       if (rackFiltro !== 'todos' && rackId !== rackFiltro) return false
-      if (
-        patchPanelFiltro !== 'todos' &&
-        ponto.patchPanelId !== patchPanelFiltro
-      )
+      if (patchPanelFiltro !== 'todos' && patchPanelId !== patchPanelFiltro)
         return false
       if (
         categoriaFiltro !== 'todos' &&
@@ -227,13 +323,13 @@ export default function Pontos({
           const aNome = a.patchPanel || ''
           const bNome = b.patchPanel || ''
           if (aNome !== bNome) return aNome.localeCompare(bNome, 'pt-BR')
-          return (a.ponto.portaPatchPanel || 0) - (b.ponto.portaPatchPanel || 0)
+          return (a.portaPatchPanel || 0) - (b.portaPatchPanel || 0)
         }
         case 'switch': {
           const aNome = a.switchNome || ''
           const bNome = b.switchNome || ''
           if (aNome !== bNome) return aNome.localeCompare(bNome, 'pt-BR')
-          return (a.ponto.portaSwitch || 0) - (b.ponto.portaSwitch || 0)
+          return (a.portaSwitch || 0) - (b.portaSwitch || 0)
         }
         case 'categoria':
           return (a.ponto.categoriaCabo || '').localeCompare(
@@ -679,7 +775,7 @@ export default function Pontos({
         </div>
       ) : vista === 'cartoes' ? (
         <div className="redes-cartoes-grid">
-          {visiveis.map(({ ponto, sala, patchPanel, rack, switchNome, ultimo, conectado }) => (
+          {visiveis.map(({ ponto, sala, patchPanel, portaPatchPanel, rack, switchNome, portaSwitch, ultimo, conectado }) => (
             <article key={ponto.id} className="ponto-card">
               <label className="ponto-card-check">
                 <input
@@ -709,19 +805,23 @@ export default function Pontos({
                       <span>{rack}</span>
                     </>
                   ) : null}
-                  {patchPanel && ponto.portaPatchPanel ? (
+                  {patchPanel ? (
                     <>
                       <ArrowRightIcon size={11} />
                       <span>
-                        {patchPanel} / porta {ponto.portaPatchPanel}
+                        {portaPatchPanel != null
+                          ? `${patchPanel} / porta ${portaPatchPanel}`
+                          : patchPanel}
                       </span>
                     </>
                   ) : null}
-                  {switchNome && ponto.portaSwitch ? (
+                  {switchNome ? (
                     <>
                       <ArrowRightIcon size={11} />
                       <span>
-                        {switchNome} / porta {ponto.portaSwitch}
+                        {portaSwitch != null
+                          ? `${switchNome} / porta ${portaSwitch}`
+                          : switchNome}
                       </span>
                     </>
                   ) : null}
@@ -799,7 +899,7 @@ export default function Pontos({
               </tr>
             </thead>
             <tbody>
-              {visiveis.map(({ ponto, sala, patchPanel, rack, switchNome, ultimo }) => (
+              {visiveis.map(({ ponto, sala, patchPanel, portaPatchPanel, rack, switchNome, portaSwitch, ultimo }) => (
                 <tr
                   key={ponto.id}
                   className="redes-tr"
@@ -827,12 +927,16 @@ export default function Pontos({
                   <td>{rack || '—'}</td>
                   <td>
                     {patchPanel
-                      ? `${patchPanel} / porta ${ponto.portaPatchPanel}`
+                      ? portaPatchPanel != null
+                        ? `${patchPanel} / porta ${portaPatchPanel}`
+                        : patchPanel
                       : '—'}
                   </td>
                   <td>
                     {switchNome
-                      ? `${switchNome} / porta ${ponto.portaSwitch}`
+                      ? portaSwitch != null
+                        ? `${switchNome} / porta ${portaSwitch}`
+                        : switchNome
                       : '—'}
                   </td>
                   <td>
