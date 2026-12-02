@@ -11,7 +11,7 @@ import { XIcon } from '../icons'
 import { CampoInput, CampoSelect, CampoTextarea } from '../sala/Campo'
 import ConfirmDialog from '../sala/ConfirmDialog'
 import { CATEGORIAS_CABO } from '../sala/opcoes'
-import { ALTURAS_RACK, opcoesQuantidadeSlotsSfp } from '../rack/opcoes'
+import { ALTURAS_RACK } from '../rack/opcoes'
 import {
   criarEquipamento,
   editarEquipamento,
@@ -44,7 +44,6 @@ function estadoInicial(linha, salas, config) {
     rackId: '',
     posicaoU: '',
     quantidadePortas: String(config.rede.portasPadraoSwitch || '24'),
-    quantidadeSlotsSfp: '0',
     categoriaCaboPadrao: CATEGORIAS_CABO[0],
     alturaU: '24',
     localizacao: '',
@@ -68,9 +67,6 @@ function estadoInicial(linha, salas, config) {
     quantidadePortas: linha.quantidadePortas
       ? String(linha.quantidadePortas)
       : base.quantidadePortas,
-    quantidadeSlotsSfp: String(
-      linha.quantidadeSlotsSfp ?? linha.quantidadeUplink ?? 0
-    ),
     categoriaCaboPadrao: linha.categoriaCaboPadrao || base.categoriaCaboPadrao,
     alturaU: linha.alturaU ? String(linha.alturaU) : base.alturaU,
     localizacao: linha.localizacao || '',
@@ -194,7 +190,6 @@ export default function EquipamentoForm({
             tipo: form.tipo === 'Switch' ? 'switch' : 'patch_panel',
             nome: form.nome,
             quantidadePortas: Number(form.quantidadePortas),
-            quantidadeSlotsSfp: Number(form.quantidadeSlotsSfp),
             posicaoU: form.posicaoU,
             ipGerencia: form.ip,
             categoriaCaboPadrao: form.categoriaCaboPadrao,
@@ -242,7 +237,6 @@ export default function EquipamentoForm({
         nome: form.nome,
         modelo: form.modelo,
         quantidadePortas: Number(form.quantidadePortas),
-        quantidadeSlotsSfp: form.tipo === 'Switch' ? Number(form.quantidadeSlotsSfp) : 0,
         posicaoU: form.posicaoU,
         ipGerencia: form.tipo === 'Switch' ? form.ip : '',
         categoriaCaboPadrao:
@@ -490,14 +484,6 @@ export default function EquipamentoForm({
                 )}
                 {form.tipo === 'Switch' && (
                   <div className="redes-drawer-grade">
-                    <CampoSelect
-                      chave="quantidadeSlotsSfp"
-                      label="Slots SFP"
-                      valor={form.quantidadeSlotsSfp}
-                      opcoes={opcoesQuantidadeSlotsSfp(form.quantidadeSlotsSfp)}
-                      erro={erros.quantidadeSlotsSfp}
-                      aoAlterar={(valor) => atualizar('quantidadeSlotsSfp', valor)}
-                    />
                     <CampoInput
                       chave="ipGerencia"
                       label="IP de gerência"
@@ -591,8 +577,8 @@ export default function EquipamentoForm({
 
       {reducao && (
         <ConfirmDialog
-          titulo="Reduzir portas e slots SFP?"
-          texto={`Ao salvar, ${reducao.perdas.total} item(ns) serão removidos. ${reducao.perdas.comDados} contêm dados: ${reducao.perdas.vinculos} vínculo(s), ${reducao.perdas.modulos} módulo(s) SFP e ${reducao.perdas.pontos} ponto(s) de rede (${reducao.perdas.descricoes.join(', ')}). Esses dados serão perdidos; as demais portas mantêm seus ids e vínculos.`}
+          titulo="Reduzir portas?"
+          texto={`Ao salvar, ${reducao.perdas.total} porta(s) serão removidas. ${reducao.perdas.comDados} contêm dados: ${reducao.perdas.vinculos} vínculo(s) e ${reducao.perdas.pontos} ponto(s) de rede (${reducao.perdas.descricoes.join(', ')}). Esses dados serão perdidos; as demais portas mantêm seus ids e vínculos.`}
           confirmarLabel="Reduzir e salvar"
           cancelarLabel="Cancelar"
           perigo

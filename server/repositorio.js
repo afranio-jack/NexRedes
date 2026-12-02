@@ -27,19 +27,9 @@ function texto(valor, padrao = '') {
   return String(valor).trim()
 }
 
-// Colunas opcionais do slot SFP guardam null quando o módulo não está presente.
-function nuloSeVazio(valor) {
-  const limpo = texto(valor)
-  return limpo ? limpo : null
-}
-
 function inteiro(valor, padrao = 0) {
   const numero = Number(valor)
   return Number.isInteger(numero) ? numero : padrao
-}
-
-function booleano(valor) {
-  return valor === true || valor === 1 || valor === '1' || valor === 'sim'
 }
 
 function lista(valor) {
@@ -115,24 +105,6 @@ function quantidadeInteira(valor, nome, minimo, maximo) {
   return numero
 }
 
-// Validação no servidor da coerência módulo × padrão do slot.
-function validarModuloSlot(padraoSlot, modulo) {
-  if (modulo.estado !== 'com_modulo') return
-  if (!TIPOS_MODULO_SFP.includes(modulo.tipo) || !modulo.tipo) {
-    throw erroHttp(400, 'Escolha o tipo do módulo SFP instalado.')
-  }
-  if (!VELOCIDADES_MODULO_SFP.includes(modulo.velocidade) || !modulo.velocidade) {
-    throw erroHttp(400, 'Escolha a velocidade do módulo SFP instalado.')
-  }
-  if (Gbps_MODULO_SFP[modulo.velocidade] > MAX_GBPS_SLOT_SFP[padraoSlot]) {
-    throw erroHttp(400, 'A velocidade do módulo SFP não pode passar do padrão do slot.')
-  }
-  const tiposFibra = ['fibra_multimodo_sx', 'fibra_monomodo_lx_lr', 'aoc']
-  if (tiposFibra.includes(modulo.tipo) && !modulo.conector) {
-    throw erroHttp(400, 'Escolha o conector do módulo de fibra.')
-  }
-}
-
 const TIPOS_SALA = [
   'Administrativo',
   'Sala de aula',
@@ -167,30 +139,6 @@ const VELOCIDADES = ['auto', '10/100', '1gbps', '2.5gbps', '10gbps']
 const MODOS_POE = ['desligado', 'poe', 'poe+', 'poe++']
 const RESULTADOS_TESTE = ['SEM_TESTE', 'PASS', 'FAIL']
 const MAPAS_FIOS = ['', 'OK', 'Falha']
-const TIPOS_PORTA_SWITCH = ['normal', 'sfp']
-const QTD_SLOTS_SFP = [0, 2, 4, 6, 8]
-const PADROES_SLOT_SFP = ['sfp', 'sfp_plus', 'sfp28']
-const ESTADOS_MODULO_SFP = ['vazio', 'com_modulo']
-const TIPOS_MODULO_SFP = [
-  '',
-  'fibra_multimodo_sx',
-  'fibra_monomodo_lx_lr',
-  'cobre_rj45',
-  'dac',
-  'aoc',
-]
-const VELOCIDADES_MODULO_SFP = ['', '1gbps', '10gbps', '25gbps']
-const CONECTORES_MODULO_SFP = ['', 'LC', 'LC Duplex', 'SC']
-const Gbps_MODULO_SFP = {
-  '1gbps': 1,
-  '10gbps': 10,
-  '25gbps': 25,
-}
-const MAX_GBPS_SLOT_SFP = {
-  sfp: 1,
-  sfp_plus: 10,
-  sfp28: 25,
-}
 const TIPOS_EQUIPAMENTO_SALA = [
   'Máquina',
   'Roteador',
@@ -212,8 +160,6 @@ function portaDeLinha(linha, ladoPadrao = null) {
     id: linha.id,
     numero: linha.numero,
     lado: linha.lado ?? ladoPadrao,
-    // `uplink` é o valor legado, convertido para `sfp` pela migração 008.
-    sfp: linha.tipo === 'sfp' || linha.tipo === 'uplink',
     nome: linha.nome,
     estado: linha.estado,
     dispositivoConectado: {
@@ -234,22 +180,12 @@ function portaDeLinha(linha, ladoPadrao = null) {
         (pontoId && linha.ponto_local) || linha.ponto_rede_local || '',
     },
     vinculo: null,
-    conexaoSwitch: null,
     categoriaCabo: linha.categoria_cabo,
     comprimentoM: linha.comprimento_m,
     velocidade: linha.velocidade,
     poe: linha.poe,
     vlanNativa: linha.vlan_nativa,
     vlansPermitidas: linha.vlans_permitidas,
-    uplink: { ativo: linha.uplink_ativo, destino: linha.uplink_destino },
-    padraoSlot: linha.padrao_slot || 'sfp',
-    modulo: {
-      presente: linha.modulo_estado === 'com_modulo',
-      tipo: linha.modulo_tipo || '',
-      velocidade: linha.modulo_velocidade || '',
-      conector: linha.modulo_conector || '',
-      alcance: linha.modulo_alcance || '',
-    },
     ultimoTeste: linha.ultimo_teste,
     dataUltimoTeste: paraISO(linha.data_ultimo_teste),
     falhaId: linha.falha_id,
@@ -266,10 +202,6 @@ function equipamentoDeLinha(linha, tipo) {
     nome: linha.nome,
     modelo: linha.modelo,
     quantidadePortas: linha.quantidade_portas,
-    quantidadeSlotsSfp:
-      tipo === 'switch'
-        ? (linha.quantidade_slots_sfp ?? linha.quantidade_uplinks ?? 0)
-        : 0,
     posicaoU: linha.posicao_u,
     ipGerencia: linha.endereco_ip,
     categoriaCaboPadrao: tipo === 'patch_panel' ? linha.categoria_cabo : '',
@@ -295,7 +227,6 @@ export async function carregarSalas(usuarioId, username) {
     resultadoPontos,
     resultadoFalhas,
     resultadoEquipamentos,
-    resultadoConexoes,
     resultadoVinculosPatch,
   ] = await Promise.all([
     sql('SELECT * FROM salas WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
@@ -319,7 +250,6 @@ export async function carregarSalas(usuarioId, username) {
     sql('SELECT * FROM pontos_rede WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM falhas WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM equipamentos_sala WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
-    sql('SELECT * FROM conexoes_switch WHERE usuario_id = $1', [usuarioId]),
     sql('SELECT * FROM vinculos_patch WHERE usuario_id = $1', [usuarioId]),
   ])
 
@@ -459,29 +389,6 @@ export async function carregarSalas(usuarioId, username) {
       equipamentoId: patchPanel.id,
       portaId: frente.id,
       lado: 'frente',
-    }
-  }
-
-  // Conexões entre slots SFP: um registro aparece nos dois lados.
-  for (const linha of linhas(resultadoConexoes)) {
-    const portaA = portaSwitchPorId.get(linha.porta_a_id)
-    const portaB = portaSwitchPorId.get(linha.porta_b_id)
-    const switchA = portaA ? switchPorId.get(switchIdPorPorta.get(portaA.id)) : null
-    const switchB = portaB ? switchPorId.get(switchIdPorPorta.get(portaB.id)) : null
-    if (!portaA || !portaB || !switchA || !switchB) continue
-    portaA.conexaoSwitch = {
-      id: linha.id,
-      portaId: portaB.id,
-      equipamentoId: switchB.id,
-      nomeSwitch: switchB.nome,
-      numeroSlot: portaB.numero,
-    }
-    portaB.conexaoSwitch = {
-      id: linha.id,
-      portaId: portaA.id,
-      equipamentoId: switchA.id,
-      nomeSwitch: switchA.nome,
-      numeroSlot: portaA.numero,
     }
   }
 
@@ -677,7 +584,6 @@ const COLUNAS_SWITCH = [
   'marca',
   'modelo',
   'quantidade_portas',
-  'quantidade_slots_sfp',
   'posicao_u',
   'endereco_ip',
   'observacoes',
@@ -710,7 +616,6 @@ const COLUNAS_SWITCH_PORTA = [
   'usuario_id',
   'switch_id',
   'numero',
-  'tipo',
   'nome',
   'estado',
   'dispositivo_tipo',
@@ -726,20 +631,12 @@ const COLUNAS_SWITCH_PORTA = [
   'poe',
   'vlan_nativa',
   'vlans_permitidas',
-  'uplink_ativo',
-  'uplink_destino',
   'ultimo_teste',
   'data_ultimo_teste',
   'falha_id',
   'observacao',
   'historico',
   'criado_em',
-  'padrao_slot',
-  'modulo_estado',
-  'modulo_tipo',
-  'modulo_velocidade',
-  'modulo_conector',
-  'modulo_alcance',
 ]
 const COLUNAS_PATCH_PANEL_PORTA = [
   'id',
@@ -801,52 +698,16 @@ function valoresPorta(
   equipamentoId,
   usuarioId,
   falhaIds,
-  tipoEquipamento = 'switch',
-  slots = 0,
   pontoIdsSet = new Set()
 ) {
   const falhaId =
     porta.falhaId && falhaIds.has(porta.falhaId) ? porta.falhaId : null
-  const sfp = Boolean(porta.sfp)
-  if (sfp && tipoEquipamento !== 'switch') {
-    throw erroHttp(400, 'Patch panel não aceita slots SFP.')
-  }
   const numero = inteiro(porta.numero, 0)
-  if (sfp && numero > slots) {
-    throw erroHttp(400, 'Slot SFP acima da quantidade de slots do switch.')
-  }
-  const padraoBruto = texto(porta.padraoSlot || 'sfp')
-  if (sfp && !PADROES_SLOT_SFP.includes(padraoBruto)) {
-    throw erroHttp(400, 'Padrão de slot SFP inválido.')
-  }
-  const padraoSlot = sfp ? padraoBruto : 'sfp'
-  const comModulo = sfp && booleano(porta.modulo?.presente)
-  const modulo = {
-    estado: comModulo ? 'com_modulo' : 'vazio',
-    tipo: comModulo ? texto(porta.modulo?.tipo) : '',
-    velocidade: comModulo ? texto(porta.modulo?.velocidade) : '',
-    conector: comModulo ? texto(porta.modulo?.conector) : '',
-    alcance: comModulo ? texto(porta.modulo?.alcance) : '',
-  }
-  if (!ESTADOS_MODULO_SFP.includes(modulo.estado)) {
-    throw erroHttp(400, 'Estado do módulo SFP inválido.')
-  }
-  if (comModulo && !TIPOS_MODULO_SFP.includes(modulo.tipo)) {
-    throw erroHttp(400, 'Tipo de módulo SFP inválido.')
-  }
-  if (comModulo && !VELOCIDADES_MODULO_SFP.includes(modulo.velocidade)) {
-    throw erroHttp(400, 'Velocidade de módulo SFP inválida.')
-  }
-  if (comModulo && !CONECTORES_MODULO_SFP.includes(modulo.conector)) {
-    throw erroHttp(400, 'Conector de módulo SFP inválido.')
-  }
-  validarModuloSlot(padraoSlot, modulo)
   return {
     id: uuid(porta.id, 'Porta com identificador inválido'),
     usuario_id: usuarioId,
     equipamento_id: equipamentoId,
     numero,
-    tipo: sfp ? 'sfp' : 'normal',
     nome: texto(porta.nome),
     estado: umDe(porta.estado, ESTADOS_PORTA, 'ativa'),
     dispositivo_tipo: umDe(
@@ -861,72 +722,49 @@ function valoresPorta(
     ponto_rede_local: texto(porta.pontoRede?.local),
     // Um ponto liga a uma porta só. A unicidade é garantida pelo índice
     // parcial do banco; aqui apenas ignoramos ids que não pertencem ao payload.
-    ponto_id:
-      !sfp && pontoIdsSet.has(texto(porta.pontoRede?.pontoId))
-        ? texto(porta.pontoRede.pontoId)
-        : null,
+    ponto_id: pontoIdsSet.has(texto(porta.pontoRede?.pontoId))
+      ? texto(porta.pontoRede.pontoId)
+      : null,
     categoria_cabo: texto(porta.categoriaCabo),
     comprimento_m: texto(porta.comprimentoM),
     velocidade: umDe(porta.velocidade, VELOCIDADES, 'auto'),
     poe: umDe(porta.poe, MODOS_POE, 'desligado'),
     vlan_nativa: texto(porta.vlanNativa),
     vlans_permitidas: texto(porta.vlansPermitidas),
-    uplink_ativo: booleano(porta.uplink?.ativo),
-    uplink_destino: texto(porta.uplink?.destino),
     ultimo_teste: umDe(porta.ultimoTeste, RESULTADOS_TESTE, 'SEM_TESTE'),
     data_ultimo_teste: instanteOuNull(porta.dataUltimoTeste),
     falha_id: falhaId,
     observacao: texto(porta.observacao),
     historico: JSON.stringify(lista(porta.historico)),
     criado_em: instanteOuNull(porta.criadoEm) || new Date(),
-    padrao_slot: padraoSlot,
-    modulo_estado: modulo.estado,
-    modulo_tipo: modulo.tipo,
-    modulo_velocidade: modulo.velocidade,
-    modulo_conector: modulo.conector,
-    modulo_alcance: modulo.alcance,
   }
 }
 
-// Validação das quantidades no servidor, dentro da transação. Valores legados
-// de slots (1 ou 3) só são aceitos quando já estavam gravados para o usuário.
-async function validarQuantidadesEquipamento(cliente, switches, patchPanels, usuarioId) {
+// Validação das quantidades no servidor, dentro da transação. Toda porta de
+// switch ou patch panel tem numeração de 1 a 96.
+function validarQuantidadesEquipamento(switches, patchPanels) {
   const quantidades = new Map()
   for (const { equipamento, equipamentoId } of switches) {
-    const portas = quantidadeInteira(
-      equipamento.quantidadePortas,
-      'Quantidade de portas do switch',
-      1,
-      96
-    )
-    const slots = quantidadeInteira(
-      equipamento.quantidadeSlotsSfp ?? equipamento.quantidadeUplink ?? 0,
-      'Quantidade de slots SFP',
-      0,
-      8
-    )
-    if (!QTD_SLOTS_SFP.includes(slots)) {
-      const atual = await cliente.query(
-        'SELECT quantidade_slots_sfp FROM switches WHERE id = $1 AND usuario_id = $2',
-        [equipamentoId, usuarioId]
+    quantidades.set(
+      equipamentoId,
+      quantidadeInteira(
+        equipamento.quantidadePortas,
+        'Quantidade de portas do switch',
+        1,
+        96
       )
-      const legado = Number(atual.rows[0]?.quantidade_slots_sfp)
-      if (!atual.rowCount || legado !== slots) {
-        throw erroHttp(400, 'Escolha 0, 2, 4, 6 ou 8 slots SFP.')
-      }
-    }
-    quantidades.set(equipamentoId, { portas, slots })
+    )
   }
   for (const { equipamento, equipamentoId } of patchPanels) {
-    quantidades.set(equipamentoId, {
-      portas: quantidadeInteira(
+    quantidades.set(
+      equipamentoId,
+      quantidadeInteira(
         equipamento.quantidadePortas,
         'Quantidade de portas do patch panel',
         1,
         96
-      ),
-      slots: 0,
-    })
+      )
+    )
   }
   return quantidades
 }
@@ -969,8 +807,7 @@ export async function salvarSalas(usuarioId, salas) {
         if (equipamento.tipo === 'switch') {
           switches.push({ rackId, equipamento, equipamentoId })
           for (const porta of lista(equipamento.portas)) {
-            const tipoPorta = porta.sfp ? 'sfp' : 'normal'
-            const chave = `${equipamentoId}:${tipoPorta}:${inteiro(porta.numero, 0)}`
+            const chave = `${equipamentoId}:${inteiro(porta.numero, 0)}`
             if (chavesPortaSwitch.has(chave)) {
               throw erroHttp(400, 'Há portas duplicadas neste switch.')
             }
@@ -1104,12 +941,7 @@ export async function salvarSalas(usuarioId, salas) {
       usuarioId
     )
 
-    const quantidades = await validarQuantidadesEquipamento(
-      cliente,
-      switches,
-      patchPanels,
-      usuarioId
-    )
+    const quantidades = validarQuantidadesEquipamento(switches, patchPanels)
 
     // 1. Salas
     for (const sala of listaSalas) {
@@ -1195,8 +1027,7 @@ export async function salvarSalas(usuarioId, salas) {
         texto(equipamento.nome) || 'Switch sem nome',
         texto(equipamento.fabricante),
         texto(equipamento.modelo),
-        quantidade.portas,
-        quantidade.slots,
+        quantidade,
         Math.max(1, inteiro(equipamento.posicaoU, 1)),
         texto(equipamento.ipGerencia),
         texto(equipamento.observacoes),
@@ -1214,8 +1045,6 @@ export async function salvarSalas(usuarioId, salas) {
         equipamentoId,
         usuarioId,
         falhaIdsSet,
-        'switch',
-        quantidades.get(equipamentoId).slots,
         pontoIdsSet
       )
       if (valores.numero <= 0) throw erroHttp(400, 'Porta com número inválido')
@@ -1224,7 +1053,6 @@ export async function salvarSalas(usuarioId, salas) {
         valores.usuario_id,
         valores.equipamento_id,
         valores.numero,
-        valores.tipo,
         valores.nome,
         valores.estado,
         valores.dispositivo_tipo,
@@ -1240,20 +1068,12 @@ export async function salvarSalas(usuarioId, salas) {
         valores.poe,
         valores.vlan_nativa,
         valores.vlans_permitidas,
-        valores.uplink_ativo,
-        valores.uplink_destino,
         valores.ultimo_teste,
         valores.data_ultimo_teste,
         valores.falha_id,
         valores.observacao,
         valores.historico,
         valores.criado_em,
-        valores.padrao_slot,
-        valores.modulo_estado,
-        valores.modulo_tipo,
-        valores.modulo_velocidade,
-        valores.modulo_conector,
-        valores.modulo_alcance,
       ])
     }
 
@@ -1265,7 +1085,7 @@ export async function salvarSalas(usuarioId, salas) {
         rackId,
         texto(equipamento.nome) || 'Patch panel sem nome',
         texto(equipamento.modelo),
-        quantidades.get(equipamentoId).portas,
+        quantidades.get(equipamentoId),
         texto(equipamento.categoriaCaboPadrao),
         Math.max(1, inteiro(equipamento.posicaoU, 1)),
         texto(equipamento.observacoes),
@@ -1283,8 +1103,6 @@ export async function salvarSalas(usuarioId, salas) {
         equipamentoId,
         usuarioId,
         falhaIdsSet,
-        'patch_panel',
-        0,
         pontoIdsSet
       )
       if (valores.numero <= 0) throw erroHttp(400, 'Porta com número inválido')
@@ -1350,80 +1168,7 @@ export async function salvarSalas(usuarioId, salas) {
       ])
     }
 
-    // 8. Slots SFP — um registro por slot, sempre na mesma transação do
-    // equipamento. O identificador é estável por (porta_id, usuario_id).
-    const UPSERT_SFP_SLOT = `INSERT INTO sfp_slots
-      (id, usuario_id, porta_id, padrao, estado, modulo_tipo, velocidade, conector, alcance)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-      ON CONFLICT (porta_id, usuario_id) DO UPDATE SET
-        padrao = EXCLUDED.padrao,
-        estado = EXCLUDED.estado,
-        modulo_tipo = EXCLUDED.modulo_tipo,
-        velocidade = EXCLUDED.velocidade,
-        conector = EXCLUDED.conector,
-        alcance = EXCLUDED.alcance,
-        atualizado_em = now()`
-    const idsSlots = []
-    for (const { equipamentoId, porta } of switchPortas) {
-      if (!porta.sfp) continue
-      const valores = valoresPorta(
-        porta,
-        equipamentoId,
-        usuarioId,
-        falhaIdsSet,
-        'switch',
-        quantidades.get(equipamentoId).slots,
-        pontoIdsSet
-      )
-      const idSlot = uuid(valores.id)
-      idsSlots.push(valores.id)
-      await cliente.query(UPSERT_SFP_SLOT, [
-        idSlot,
-        usuarioId,
-        valores.id,
-        valores.padrao_slot,
-        valores.modulo_estado,
-        nuloSeVazio(valores.modulo_tipo),
-        nuloSeVazio(valores.modulo_velocidade),
-        nuloSeVazio(valores.modulo_conector),
-        nuloSeVazio(valores.modulo_alcance),
-      ])
-    }
-    await cliente.query(
-      `DELETE FROM sfp_slots WHERE usuario_id = $1
-       AND NOT (porta_id = ANY($2::uuid[]))`,
-      [usuarioId, idsSlots]
-    )
-
-    // 9. Conexões SFP — um registro por par, orientado sempre da menor para a
-    // maior porta (evita duplicidade quando os dois lados são percorridos).
-    const conexoesPorChave = new Map()
-    for (const { porta } of switchPortas) {
-      const destino = porta.conexaoSwitch
-      if (!porta.sfp || !destino?.portaId) continue
-      const origemId = texto(porta.id).toLowerCase()
-      const alvoId = texto(destino.portaId).toLowerCase()
-      if (!switchPortaIdsSet.has(alvoId) || origemId === alvoId) continue
-      const [portaA, portaB] = [origemId, alvoId].sort()
-      conexoesPorChave.set(`${portaA}|${portaB}`, { portaA, portaB })
-    }
-    const conexoes = [...conexoesPorChave.values()]
-    await excluirAusentes(cliente, 'conexoes_switch', [], usuarioId)
-    const UPSERT_CONEXAO = `INSERT INTO conexoes_switch (id, usuario_id, porta_a_id, porta_b_id)
-      VALUES ($1, $2, $3, $4)
-      ON CONFLICT (porta_a_id) DO UPDATE SET
-        porta_b_id = EXCLUDED.porta_b_id,
-        criado_em = now()`
-    for (const conexao of conexoes) {
-      await cliente.query(UPSERT_CONEXAO, [
-        uuid(randomUUID()),
-        usuarioId,
-        conexao.portaA,
-        conexao.portaB,
-      ])
-    }
-
-    // 10. Vínculos do patch panel (frente → porta RJ45 do switch).
+    // 8. Vínculos do patch panel (frente → porta RJ45 do switch).
     const idsVinculos = []
     const UPSERT_VINCULO_PATCH = `INSERT INTO vinculos_patch
       (id, usuario_id, porta_patch_id, porta_switch_id)
@@ -1834,15 +1579,12 @@ export async function definirPontoNaPorta(usuarioId, portaId, pontoId, tipoPorta
     if (tipo === 'switch') {
       portaAtual = primeiraLinha(
         await cliente.query(
-          `SELECT id, tipo, ponto_id FROM switch_portas
+          `SELECT id, ponto_id FROM switch_portas
            WHERE id = $1 AND usuario_id = $2 FOR UPDATE`,
           [idPorta, usuarioId]
         )
       )
       if (!portaAtual) throw erroHttp(404, 'Porta do switch não encontrada')
-      if (portaAtual.tipo === 'sfp' || portaAtual.tipo === 'uplink') {
-        throw erroHttp(400, 'Slots SFP não aceitam ponto de rede')
-      }
     } else {
       portaAtual = primeiraLinha(
         await cliente.query(
@@ -1942,15 +1684,12 @@ export async function vincularPatchSwitch(usuarioId, portaPatchId, portaSwitchId
 
     const destino = primeiraLinha(
       await cliente.query(
-        `SELECT id, tipo FROM switch_portas
+        `SELECT id FROM switch_portas
          WHERE id = $1 AND usuario_id = $2 FOR UPDATE`,
         [idSwitch, usuarioId]
       )
     )
     if (!destino) throw erroHttp(400, 'Porta do switch não encontrada para este usuário')
-    if (destino.tipo !== 'normal') {
-      throw erroHttp(400, 'O vínculo do patch panel usa portas RJ45, não slots SFP')
-    }
 
     const ocupante = primeiraLinha(
       await cliente.query(
@@ -1977,7 +1716,7 @@ export async function vincularPatchSwitch(usuarioId, portaPatchId, portaSwitchId
         throw conflito('Este destino acabou de ser ocupado')
       }
       if (erro?.code === '23514' || erro?.code === '23503') {
-        throw erroHttp(400, 'Vínculo inválido: use apenas portas RJ45 na frente do patch panel')
+        throw erroHttp(400, 'Vínculo de patch panel inválido')
       }
       throw erro
     }

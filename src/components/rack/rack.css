@@ -562,28 +562,6 @@
   box-shadow: none;
 }
 
-/* Slots SFP ficam numa fileira separada, com ícone e rótulo próprios */
-.faixa-grupo-titulo {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 14px 0 4px;
-  color: var(--purple-fg);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.porta-visual.porta-sfp {
-  border-radius: 999px;
-}
-
-.porta-visual.porta-sfp .porta-numero {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: max(9px, calc(var(--porta-tam, 46px) * 0.19));
-}
-
 .painel-lista-dados {
   display: grid;
   gap: 7px;
@@ -2191,10 +2169,6 @@ button.cadeia-item.clicavel:hover {
   cursor: not-allowed;
 }
 
-.vinculo-porta.sfp {
-  border-radius: 999px;
-}
-
 .vinculo-erro {
   margin: 8px 0 0;
   font-size: 12px;
@@ -2408,92 +2382,6 @@ button.cadeia-item.clicavel:hover {
   }
 }
 
-/* ---------- Painel exclusivo do slot SFP ---------- */
-
-.painel-sfp {
-  width: min(420px, 100vw);
-  border-radius: 14px 0 0 14px;
-}
-
-.painel-sfp-cabecalho {
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.painel-sfp-cabecalho h3 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--link);
-}
-
-.painel-sfp-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.painel-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-subtle);
-  color: var(--text-strong);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.painel-badge-status {
-  background: var(--surface);
-}
-
-.painel-sfp-acoes {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.painel-sfp-form {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.painel-sfp-form .painel-secao h4 {
-  color: var(--link);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.painel-toggle {
-  display: flex;
-  gap: 6px;
-  margin: 6px 0 10px;
-}
-
-.painel-toggle button {
-  flex: 1;
-  height: 36px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text-strong);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.painel-toggle button.ativo {
-  border-color: var(--cta);
-  background: var(--purple-bg);
-  color: var(--purple-fg);
-}
-
 .painel-conexao-vazio,
 .painel-conexao-card,
 .painel-lista-destinos,
@@ -2662,13 +2550,6 @@ button.cadeia-item.clicavel:hover {
 .teste-FAIL {
   color: var(--danger-deep);
   font-weight: 700;
-}
-
-@media (max-width: 520px) {
-  .painel-sfp {
-    width: 100vw;
-    border-radius: 0;
-  }
 }
 
 /* ---------- Seletor de ponto de rede estruturado ---------- */

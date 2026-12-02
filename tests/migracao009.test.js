@@ -9,11 +9,11 @@ test('migração 009 cria as tabelas e colunas do modelo relacional', { skip: !t
     SELECT table_name
     FROM information_schema.tables
     WHERE table_schema = 'public'
-      AND table_name IN ('sfp_slots', 'conexoes_switch', 'vinculos_patch')
+      AND table_name IN ('vinculos_patch')
   `)
   assert.deepEqual(
     linhasOrdenadas(tabelas, (linha) => linha.table_name),
-    ['conexoes_switch', 'sfp_slots', 'vinculos_patch']
+    ['vinculos_patch']
   )
 
   const colunas = await sql(`

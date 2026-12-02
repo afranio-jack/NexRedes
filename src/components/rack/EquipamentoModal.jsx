@@ -9,7 +9,6 @@ import ConfirmDialog from '../sala/ConfirmDialog'
 import {
   PORTAS_SWITCH,
   PORTAS_PATCH_PANEL,
-  opcoesQuantidadeSlotsSfp,
   CATEGORIAS_CABO,
 } from './opcoes'
 import {
@@ -40,7 +39,6 @@ function estadoInicial(tipo, equipamento, rack) {
       modelo: '',
       presetPortas: presets[1].valor, // 16 para switch, 24 para patch panel
       quantidadePortas: '',
-      quantidadeSlotsSfp: '2',
       posicaoU: String(Math.min(sugerida, rack.alturaU)),
       ipGerencia: '',
       categoriaCaboPadrao: CATEGORIAS_CABO[1] || 'Cat6',
@@ -52,10 +50,6 @@ function estadoInicial(tipo, equipamento, rack) {
     modelo: equipamento.modelo || '',
     presetPortas: presetDePortas(equipamento.quantidadePortas, presets),
     quantidadePortas: String(equipamento.quantidadePortas || ''),
-    // Nome antigo (quantidadeUplink) ainda pode existir em equipamentos salvos.
-    quantidadeSlotsSfp: String(
-      equipamento.quantidadeSlotsSfp ?? equipamento.quantidadeUplink ?? 0
-    ),
     posicaoU: String(equipamento.posicaoU || ''),
     ipGerencia: equipamento.ipGerencia || '',
     categoriaCaboPadrao: equipamento.categoriaCaboPadrao || 'Cat6',
@@ -149,7 +143,6 @@ export default function EquipamentoModal({
           ? form.quantidadePortas
           : form.presetPortas
       ),
-      quantidadeSlotsSfp: eSwitch ? Number(form.quantidadeSlotsSfp) : 0,
       posicaoU: Number(form.posicaoU),
       ipGerencia: form.ipGerencia,
       categoriaCaboPadrao: eSwitch ? '' : form.categoriaCaboPadrao,
@@ -290,16 +283,6 @@ export default function EquipamentoModal({
                   aoAlterar={(valor) => atualizar('quantidadePortas', valor)}
                 />
               )}
-              {eSwitch && (
-                <CampoSelect
-                  chave="quantidadeSlotsSfp"
-                  label="Slots SFP"
-                  valor={form.quantidadeSlotsSfp}
-                  opcoes={opcoesQuantidadeSlotsSfp(form.quantidadeSlotsSfp)}
-                  erro={erros.quantidadeSlotsSfp}
-                  aoAlterar={(valor) => atualizar('quantidadeSlotsSfp', valor)}
-                />
-              )}
               {!eSwitch && (
                 <CampoSelect
                   chave="categoriaCaboPadrao"
@@ -376,8 +359,8 @@ export default function EquipamentoModal({
 
       {reducao && (
         <ConfirmDialog
-          titulo="Reduzir portas e slots SFP?"
-          texto={`Ao salvar, ${reducao.perdas.total} item(ns) serão removidos. ${reducao.perdas.comDados} contêm dados: ${reducao.perdas.vinculos} vínculo(s), ${reducao.perdas.modulos} módulo(s) SFP e ${reducao.perdas.pontos} ponto(s) de rede (${reducao.perdas.descricoes.join(', ')}). Esses dados serão perdidos; as demais portas mantêm seus ids e vínculos.`}
+          titulo="Reduzir portas?"
+          texto={`Ao salvar, ${reducao.perdas.total} porta(s) serão removidas. ${reducao.perdas.comDados} contêm dados: ${reducao.perdas.vinculos} vínculo(s) e ${reducao.perdas.pontos} ponto(s) de rede (${reducao.perdas.descricoes.join(', ')}). Esses dados serão perdidos; as demais portas mantêm seus ids e vínculos.`}
           confirmarLabel="Reduzir e salvar"
           cancelarLabel="Cancelar"
           perigo

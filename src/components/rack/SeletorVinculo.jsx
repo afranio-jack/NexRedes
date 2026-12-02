@@ -165,7 +165,7 @@ export function GradePortasVinculo({
               }}
               className={`vinculo-porta${selecionada ? ' selecionada' : ''}${
                 livre ? '' : ' ocupada'
-              }${porta.sfp ? ' sfp' : ''}`}
+              }`}
               disabled={!livre}
               title={
                 livre
@@ -188,7 +188,7 @@ export function GradePortasVinculo({
               onFocus={() => setFocoId(porta.id)}
               onKeyDown={(event) => aoTeclar(event, porta)}
             >
-              {porta.sfp ? `SFP ${porta.numero}` : porta.numero}
+              {porta.numero}
             </button>
           )
         })}
@@ -204,12 +204,11 @@ export function GradePortasVinculo({
 
 // ---------- Seletor em duas etapas (equipamento → porta) ----------
 
-// Slots SFP nunca entram como destino do patch panel (a frente liga apenas
-// a portas RJ45 do switch).
+// A frente do patch panel liga apenas a portas comuns do switch.
 function portasAlvoDoEquipamento(equipamento) {
   return equipamento.tipo === 'patch_panel'
     ? portasComuns(equipamento)
-    : (equipamento.portas || []).filter((porta) => !porta.sfp)
+    : equipamento.portas || []
 }
 
 function contarLivres(equipamento, estaLivre) {

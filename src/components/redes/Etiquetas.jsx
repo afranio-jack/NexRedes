@@ -191,9 +191,7 @@ export default function Etiquetas({ salas, preset, onPresetConsumido }) {
     // Portas de patch panel / switch
     if (!equipamentoAtual || !salaAtual) return []
     const portas = (equipamentoAtual.portas || [])
-      .filter((porta) =>
-        tipo === 'portas_switch' ? !porta.sfp : porta.lado === 'frente'
-      )
+      .filter((porta) => tipo === 'portas_switch' || porta.lado === 'frente')
       .slice()
       .sort((a, b) => a.numero - b.numero)
     return portas.map((porta) => {
@@ -219,7 +217,6 @@ export default function Etiquetas({ salas, preset, onPresetConsumido }) {
           : null
         if (ponto) destino = ponto.identificacao
         else if (porta.vinculo) destino = descricaoVinculo(salaAtual, porta)
-        else if (porta.uplink?.ativo) destino = 'Uplink'
       }
       return {
         chave: porta.id,
@@ -292,9 +289,7 @@ export default function Etiquetas({ salas, preset, onPresetConsumido }) {
       if (equipamento) {
         for (const porta of equipamento.portas || []) {
           if (
-            preset.tipo === 'portas_switch'
-              ? !porta.sfp
-              : porta.lado === 'frente'
+            preset.tipo === 'portas_switch' || porta.lado === 'frente'
           ) {
             chaves.add(porta.id)
           }

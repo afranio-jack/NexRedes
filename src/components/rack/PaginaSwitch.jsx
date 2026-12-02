@@ -1,5 +1,5 @@
 // Página do switch: resumo, legenda clicável (acima do painel), painel
-// visual de portas em duas fileiras + SFP (largura responsiva),
+// visual de portas em duas fileiras (largura responsiva),
 // filtros/busca, tabela completa com ordenação e seleção em lote e painel
 // lateral da porta (resumo, edição, falha, teste e liberação).
 
@@ -7,11 +7,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeftIcon,
   SwitchIcon,
-  LinkArrowsIcon,
   PatchPanelIcon,
   BoxIcon,
   TagIcon,
-  SfpIcon,
 } from '../icons'
 import Trilha from './Trilha'
 import ResumoPortas from './ResumoPortas'
@@ -20,7 +18,6 @@ import LegendaPortas from './LegendaPortas'
 import FiltrosPortas from './FiltrosPortas'
 import TabelaPortas from './TabelaPortas'
 import PainelPorta from './PainelPorta'
-import PainelSlotSfp from './PainelSlotSfp'
 import { corDaSala } from '../../utils/salas'
 import { sincronizarPontoDaPorta } from '../../utils/pontos'
 import {
@@ -35,11 +32,8 @@ import {
   registrarFalhaPorta,
   registrarTestePorta,
   liberarPorta,
-  conectarSlotsSfp,
-  desconectarSlotSfp,
   buscarPortaVinculada,
   descricaoVinculo,
-  slotsSfpDoEquipamento,
 } from '../../utils/racks'
 import {
   estadoPortaInfo,
@@ -48,9 +42,6 @@ import {
   rotuloVelocidade,
   rotuloPoe,
   rotuloPortaCurto,
-  padraoSlotSfpInfo,
-  tipoModuloSfpInfo,
-  velocidadeModuloSfpInfo,
 } from './opcoes'
 import './rack.css'
 
@@ -94,8 +85,6 @@ export default function PaginaSwitch({
       livres: contagensEstado.livre || 0,
       com_falha: (contagensEstado.critica || 0) + (contagensEstado.atencao || 0),
       reservadas: contagensEstado.bloqueada || 0,
-      // Só slots SFP com conexão gravada; slots vazios continuam "Livres".
-      uplink: portas.filter((p) => p.sfp && p.conexaoSwitch).length,
     }),
     [portas, contagensEstado]
   )
@@ -125,11 +114,7 @@ export default function PaginaSwitch({
   const passos = useMemo(
     () =>
       [...portas]
-        .sort(
-          (a, b) =>
-            Number(Boolean(a.sfp)) - Number(Boolean(b.sfp)) ||
-            a.numero - b.numero
-        )
+        .sort((a, b) => a.numero - b.numero)
         .map((porta) => [porta.id]),
     [portas]
   )
@@ -207,9 +192,7 @@ export default function PaginaSwitch({
   function aoSalvarIndividual(porta, dados) {
     const salvo = salvarPorta(sala.id, equipamento.id, porta.id, dados)
     if (!salvo) {
-      onMostrarToast(
-        'Módulo SFP incompatível com o padrão do slot: velocidade não permitida'
-      )
+      onMostrarToast('Não foi possível salvar a porta')
       return
     }
     // Se a porta perdeu o vínculo com um ponto estruturado, o ponto é
@@ -246,38 +229,7 @@ export default function PaginaSwitch({
     liberarPorta(sala.id, equipamento.id, porta.id)
     sincronizarPontoDaPorta(sala.id, equipamento.id, porta.id)
     onDadosAlterados()
-    onMostrarToast(porta.sfp ? 'Slot SFP liberado' : 'Porta liberada')
-  }
-
-  function aoConectarSlot(portaOrigem, destinoEquipamentoId, destinoPortaId) {
-    const conectado = conectarSlotsSfp(
-      sala.id,
-      equipamento.id,
-      portaOrigem.id,
-      destinoEquipamentoId,
-      destinoPortaId
-    )
-    if (!conectado) {
-      onMostrarToast(
-        'Não foi possível conectar: verifique se os slots têm módulo e são de switches diferentes.'
-      )
-      return
-    }
-    onDadosAlterados()
-    onMostrarToast('Slots SFP conectados')
-  }
-
-  function aoDesconectarSlot(porta) {
-    if (!desconectarSlotSfp(sala.id, equipamento.id, porta.id)) {
-      onMostrarToast('Não foi possível desconectar este slot')
-      return
-    }
-    onDadosAlterados()
-    onMostrarToast('Slot SFP desconectado')
-  }
-
-  function aoIrParaEquipamento(equipamentoId, portaId) {
-    onAbrirEquipamento?.(equipamentoId, portaId)
+    onMostrarToast('Porta liberada')
   }
 
   function rotuloDaPorta(porta) {
@@ -300,59 +252,12 @@ export default function PaginaSwitch({
         }
       }
     }
-    if (porta.sfp && porta.conexaoSwitch) {
-      return {
-        Icone: SfpIcon,
-        nome: `${porta.conexaoSwitch.nomeSwitch} · slot ${porta.conexaoSwitch.numeroSlot}`,
-        title: `Slot SFP ${porta.numero} conectado a ${porta.conexaoSwitch.nomeSwitch} · slot SFP ${porta.conexaoSwitch.numeroSlot}`,
-      }
-    }
-    if (porta.sfp) {
-      if (porta.modulo?.presente) {
-        const tipo = tipoModuloSfpInfo(porta.modulo.tipo)?.label || 'Módulo'
-        const vel = velocidadeModuloSfpInfo(porta.modulo.velocidade)?.label || ''
-        return {
-          Icone: SfpIcon,
-          nome: `Slot SFP ${porta.numero}`,
-          title: `Slot SFP ${porta.numero}: ${tipo}${vel ? ` · ${vel}` : ''}`,
-        }
-      }
-      return {
-        Icone: SfpIcon,
-        nome: `Slot SFP ${porta.numero}`,
-        title: `Slot SFP ${porta.numero}: vazio`,
-      }
-    }
-    if (porta.uplink?.ativo) {
-      return {
-        Icone: LinkArrowsIcon,
-        nome: porta.uplink.destino || 'Uplink',
-        title: `Uplink: ${porta.uplink.destino || '—'}`,
-      }
-    }
     return null
   }
 
   function linhasTooltip(porta) {
     const info = estadoPortaInfo(calcularEstadoPorta(porta, falhas))
     const linhas = [rotuloPortaCurto(porta)]
-    if (porta.sfp) {
-      if (porta.conexaoSwitch) {
-        linhas.push(
-          `Conectado a ${porta.conexaoSwitch.nomeSwitch} · slot SFP ${porta.conexaoSwitch.numeroSlot}`
-        )
-      }
-      linhas.push(`Padrão do slot: ${padraoSlotSfpInfo(porta.padraoSlot).label}`)
-      linhas.push(
-        porta.modulo?.presente
-          ? `Módulo: ${tipoModuloSfpInfo(porta.modulo.tipo)?.label || '—'}${
-              porta.modulo.velocidade
-                ? ` · ${velocidadeModuloSfpInfo(porta.modulo.velocidade)?.label || porta.modulo.velocidade}`
-                : ''
-            }`
-          : 'Módulo: vazio'
-      )
-    }
     if (porta.nome) linhas.push(porta.nome)
     const disp = porta.dispositivoConectado
     if (disp?.tipo || (disp?.nome || '').trim()) {
@@ -407,9 +312,6 @@ export default function PaginaSwitch({
           <h2>{equipamento.nome}</h2>
           <p>
             Switch · {equipamento.quantidadePortas} portas RJ45
-            {slotsSfpDoEquipamento(equipamento) > 0
-              ? ` + ${slotsSfpDoEquipamento(equipamento)} slots SFP`
-              : ''}
             {equipamento.modelo ? ` · ${equipamento.modelo}` : ''}
             {equipamento.ipGerencia ? ` · IP ${equipamento.ipGerencia}` : ''} ·
             U{equipamento.posicaoU}
@@ -513,81 +415,30 @@ export default function PaginaSwitch({
         />
       </section>
 
-      {painel && portasPainel.length > 0 &&
-        (!painel.lote && portasPainel[0]?.sfp ? (
-          <PainelSlotSfp
-            sala={sala}
-            equipamento={equipamento}
-            porta={
-              portasPainel.find((p) => p.id === portaAtivaPainelId) ||
-              portasPainel[0]
-            }
-            passos={passos}
-            indicePasso={passos.findIndex(
-              ([id]) =>
-                id === (portaAtivaPainelId || portasPainel[0].id)
-            )}
-            onFechar={() => fecharPainel(painel.portaIds[0])}
-            onTrocarPasso={(indice) => {
-              aoTrocarPasso(indice)
-            }}
-            onSalvar={(dados) =>
-              aoSalvarIndividual(
-                portasPainel.find((p) => p.id === portaAtivaPainelId) ||
-                  portasPainel[0],
-                dados
-              )
-            }
-            onConectar={(equipamentoId, portaId) =>
-              aoConectarSlot(
-                portasPainel.find((p) => p.id === portaAtivaPainelId) ||
-                  portasPainel[0],
-                equipamentoId,
-                portaId
-              )
-            }
-            onDesconectar={() =>
-              aoDesconectarSlot(
-                portasPainel.find((p) => p.id === portaAtivaPainelId) ||
-                  portasPainel[0]
-              )
-            }
-            onRegistrarTeste={(porta) => {
-              const resposta = String(
-                window.prompt('Resultado do teste (PASS ou FAIL):', 'PASS') || ''
-              ).toUpperCase()
-              aoRegistrarTeste(porta, resposta === 'FAIL' ? 'FAIL' : 'PASS')
-            }}
-            onIrParaEquipamento={aoIrParaEquipamento}
-            onAdicionarSwitch={() => {
-              onVoltarRack()
-              onMostrarToast('Cadastre outro switch na aba Racks da sala.')
-            }}
-          />
-        ) : (
-          <PainelPorta
-            sala={sala}
-            rack={rack}
-            equipamento={equipamento}
-            portas={portasPainel}
-            passos={passos}
-            lote={painel.lote}
-            ladoInicial={painel.ladoInicial}
-            onFechar={() => fecharPainel(painel.portaIds[0])}
-            onTrocarPasso={aoTrocarPasso}
-            onPortaAtivaChange={setPortaAtivaPainelId}
-            onSalvarIndividual={aoSalvarIndividual}
-            onSalvarLote={aoSalvarLote}
-            onRegistrarFalha={aoRegistrarFalha}
-            onRegistrarTeste={aoRegistrarTeste}
-            onLiberar={aoLiberar}
-            onAbrirEquipamento={onAbrirEquipamento}
-            onVoltarSala={onVoltarSala}
-            onVoltarRack={onVoltarRack}
-            onVerPonto={onVerPonto}
-            onCriarPonto={onCriarPonto}
-          />
-        ))}
+      {painel && portasPainel.length > 0 && (
+        <PainelPorta
+          sala={sala}
+          rack={rack}
+          equipamento={equipamento}
+          portas={portasPainel}
+          passos={passos}
+          lote={painel.lote}
+          ladoInicial={painel.ladoInicial}
+          onFechar={() => fecharPainel(painel.portaIds[0])}
+          onTrocarPasso={aoTrocarPasso}
+          onPortaAtivaChange={setPortaAtivaPainelId}
+          onSalvarIndividual={aoSalvarIndividual}
+          onSalvarLote={aoSalvarLote}
+          onRegistrarFalha={aoRegistrarFalha}
+          onRegistrarTeste={aoRegistrarTeste}
+          onLiberar={aoLiberar}
+          onAbrirEquipamento={onAbrirEquipamento}
+          onVoltarSala={onVoltarSala}
+          onVoltarRack={onVoltarRack}
+          onVerPonto={onVerPonto}
+          onCriarPonto={onCriarPonto}
+        />
+      )}
     </div>
   )
 }

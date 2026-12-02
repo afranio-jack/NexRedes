@@ -13,23 +13,11 @@ import {
   ClockIcon,
   XCircleIcon,
   WrenchIcon,
-  LinkArrowsIcon,
   LockIcon,
 } from '../icons'
 import { CATEGORIAS_CABO } from '../sala/opcoes'
-import {
-  QTD_SLOTS_SFP,
-  PADROES_SLOT_SFP,
-  VELOCIDADES_MODULO_SFP,
-  TIPOS_MODULO_SFP,
-  CONECTORES_MODULO_SFP,
-  padraoSlotSfpInfo,
-  velocidadeModuloSfpInfo,
-  tipoModuloSfpInfo,
-} from '../../utils/sfp'
 
 export { CATEGORIAS_CABO }
-export { opcoesQuantidadeSlotsSfp } from '../../utils/sfp'
 
 // Estados visuais das portas — SEMPRE calculados a partir dos dados
 // (utils/racks.js → calcularEstadoPorta), nunca salvos.
@@ -69,18 +57,6 @@ export const ESTADOS_PORTA = [
     Icone: ClockIcon,
     iconeFundo: 'var(--on-primary)',
     descricao: 'Em uso, aguardando teste de certificação',
-  },
-  {
-    id: 'uplink',
-    label: 'Uplink',
-    selo: 'Uplink ou tronco',
-    curto: 'Uplink',
-    cor: 'var(--cta)',
-    borda: 'var(--cta)',
-    texto: 'var(--purple-fg)',
-    Icone: LinkArrowsIcon,
-    iconeFundo: 'var(--on-primary)',
-    descricao: 'Uplink ou tronco: liga a outro switch ou rack',
   },
   {
     id: 'atencao',
@@ -208,23 +184,9 @@ export const PORTAS_PATCH_PANEL = [
   { valor: 'custom', label: 'Personalizado' },
 ]
 
-// Slots SFP são slots padronizados e removíveis, não "portas de uplink".
-// As regras ficam em utils/sfp.js (camada de dados sem JSX); reexportamos
-// para os componentes do módulo de racks.
-export {
-  QTD_SLOTS_SFP,
-  PADROES_SLOT_SFP,
-  VELOCIDADES_MODULO_SFP,
-  TIPOS_MODULO_SFP,
-  CONECTORES_MODULO_SFP,
-  padraoSlotSfpInfo,
-  velocidadeModuloSfpInfo,
-  tipoModuloSfpInfo,
-}
-
-// Rótulo curto e inequívoco: as numerações RJ45 e SFP são independentes.
+// Rótulo curto e inequívoco da porta.
 export function rotuloPortaCurto(porta) {
-  return porta?.sfp ? `Slot SFP ${porta.numero}` : `Porta ${porta.numero}`
+  return `Porta ${porta?.numero}`
 }
 
 export const LADOS_PATCH_PANEL = [
@@ -244,5 +206,4 @@ export const FILTROS_RAPIDOS = [
   { id: 'livres', label: 'Livres' },
   { id: 'com_falha', label: 'Com falha' },
   { id: 'reservadas', label: 'Reservadas' },
-  { id: 'uplink', label: 'SFP conectado' },
 ]

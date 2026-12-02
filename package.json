@@ -11,6 +11,7 @@
     "db:migrate": "node server/migrate.js",
     "db:status": "node server/migrate.js --status",
     "db:dry-run": "node server/migrate.js --dry-run",
+    "db:rollback": "node server/rollback.js",
     "test": "node --test \"tests/*.test.js\""
   },
   "dependencies": {
