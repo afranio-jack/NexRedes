@@ -1,16 +1,8 @@
-// Página do rack: trilha, cabeçalho, vista frontal em U, lista de
-// equipamentos, adicionar/editar/excluir switch e patch panel.
+// Página do rack: trilha, cabeçalho e vista frontal em U.
+// Adicionar/editar/excluir switch e patch panel.
 
 import { useRef, useState } from 'react'
-import {
-  RackIcon,
-  SwitchIcon,
-  PatchPanelIcon,
-  MoreVerticalIcon,
-  PencilIcon,
-  TrashIcon,
-  MapPinIcon,
-} from '../icons'
+import { RackIcon, SwitchIcon, PatchPanelIcon, MapPinIcon } from '../icons'
 import Trilha from './Trilha'
 import RackVista from './RackVista'
 import EquipamentoModal from './EquipamentoModal'
@@ -19,118 +11,12 @@ import { corDaSala, aguardarUltimaGravacao } from '../../utils/salas'
 import { aoExcluirEquipamento } from '../../utils/pontos'
 import {
   resumoRack,
-  portaEmUso,
   criarEquipamento,
   editarEquipamento,
   excluirEquipamento,
   impactosExclusaoEquipamento,
 } from '../../utils/racks'
 import './rack.css'
-
-function EquipamentoItem({
-  equipamento,
-  sala,
-  onAbrir,
-  onEditar,
-  onExcluir,
-}) {
-  const [menuAberto, setMenuAberto] = useState(false)
-  const eSwitch = equipamento.tipo === 'switch'
-  const IconeTipo = eSwitch ? SwitchIcon : PatchPanelIcon
-  let emUso = 0
-  let total = 0
-  for (const porta of equipamento.portas || []) {
-    total++
-    if (portaEmUso(porta)) emUso++
-  }
-
-  function editar() {
-    setMenuAberto(false)
-    onEditar(equipamento)
-  }
-
-  function excluir() {
-    setMenuAberto(false)
-    onExcluir(equipamento)
-  }
-
-  return (
-    <li className="rack-equip-item">
-      <button
-        type="button"
-        className="rack-equip-btn"
-        onClick={() => onAbrir(equipamento)}
-        aria-label={`Abrir página de ${equipamento.nome}`}
-      >
-        <span className="rack-equip-icone" aria-hidden="true">
-          <IconeTipo size={20} />
-        </span>
-        <span className="rack-equip-info">
-          <strong>
-            {equipamento.nome}{' '}
-            <span className="detalhe-registro-tipo">
-              ({eSwitch ? 'switch' : 'patch panel'} · U{equipamento.posicaoU})
-            </span>
-          </strong>
-          <p>
-            {eSwitch
-              ? `${equipamento.quantidadePortas} portas` +
-                (equipamento.modelo ? ` · ${equipamento.modelo}` : '') +
-                (equipamento.ipGerencia ? ` · ${equipamento.ipGerencia}` : '')
-              : `${equipamento.quantidadePortas} portas · ${
-                  equipamento.categoriaCaboPadrao || '—'
-                }`}
-          </p>
-        </span>
-        <span className="rack-equip-chips">
-          <span className="detalhe-chip neutro">
-            {emUso} / {total} em uso
-          </span>
-        </span>
-      </button>
-
-      <button
-        type="button"
-        className="rack-equip-menu"
-        aria-label={`Mais opções de ${equipamento.nome}`}
-        aria-haspopup="menu"
-        aria-expanded={menuAberto}
-        onClick={() => setMenuAberto((aberto) => !aberto)}
-      >
-        <MoreVerticalIcon size={18} />
-      </button>
-
-      {menuAberto && (
-        <>
-          <div
-            className="menu-backdrop"
-            onClick={() => setMenuAberto(false)}
-          ></div>
-          <div className="room-menu-drop" role="menu">
-            <button
-              type="button"
-              role="menuitem"
-              className="menu-item"
-              onClick={editar}
-            >
-              <PencilIcon size={15} />
-              Editar
-            </button>
-            <button
-              type="button"
-              role="menuitem"
-              className="menu-item danger"
-              onClick={excluir}
-            >
-              <TrashIcon size={15} />
-              Excluir
-            </button>
-          </div>
-        </>
-      )}
-    </li>
-  )
-}
 
 export default function RackDetalhe({
   sala,
@@ -272,35 +158,11 @@ export default function RackDetalhe({
           rack={rack}
           sala={sala}
           onAbrirEquipamento={onAbrirEquipamento}
+          onEditarEquipamento={(item) =>
+            setModal({ tipo: item.tipo, equipamento: item })
+          }
+          onExcluirEquipamento={setEquipParaExcluir}
         />
-      </section>
-
-      <section className="rack-vista-bloco">
-        <h2>
-          <SwitchIcon size={18} />
-          Equipamentos ({equipamentos.length})
-        </h2>
-        {equipamentos.length === 0 ? (
-          <p className="rack-equip-vazio">
-            Nenhum equipamento neste rack. Use os botões acima para adicionar
-            um switch ou um patch panel.
-          </p>
-        ) : (
-          <ul className="rack-equip-lista">
-            {equipamentos.map((equipamento) => (
-              <EquipamentoItem
-                key={equipamento.id}
-                equipamento={equipamento}
-                sala={sala}
-                onAbrir={(item) => onAbrirEquipamento(item.id)}
-                onEditar={(item) =>
-                  setModal({ tipo: item.tipo, equipamento: item })
-                }
-                onExcluir={setEquipParaExcluir}
-              />
-            ))}
-          </ul>
-        )}
       </section>
 
       {modal && (
