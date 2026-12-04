@@ -64,6 +64,29 @@ function uuid(valor, mensagem = 'Identificador inválido') {
   return id.toLowerCase()
 }
 
+// Formato do vínculo no front: { tipoDestino, idDestino, portaDestino, lado }.
+// Registros antigos ({ equipamentoId, portaId }) continuam aceitos na gravação.
+function idDestinoDoVinculo(vinculo) {
+  return (
+    texto(vinculo?.idDestino) ||
+    texto(vinculo?.id_destino) ||
+    texto(vinculo?.equipamentoId)
+  )
+}
+
+function portaDestinoDoVinculo(vinculo) {
+  return (
+    texto(vinculo?.portaDestino) ||
+    texto(vinculo?.porta_destino) ||
+    texto(vinculo?.portaId)
+  )
+}
+
+function tipoDestinoDoVinculo(vinculo) {
+  const tipo = texto(vinculo?.tipoDestino) || texto(vinculo?.tipo_destino)
+  return tipo === 'switch' || tipo === 'patch_panel' ? tipo : null
+}
+
 function paraISO(valor) {
   if (!valor) return null
   if (valor instanceof Date) return valor.toISOString()
@@ -228,6 +251,7 @@ export async function carregarSalas(usuarioId, username) {
     resultadoFalhas,
     resultadoEquipamentos,
     resultadoVinculosPatch,
+    resultadoVinculosSwitch,
   ] = await Promise.all([
     sql('SELECT * FROM salas WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM racks WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
@@ -251,6 +275,7 @@ export async function carregarSalas(usuarioId, username) {
     sql('SELECT * FROM falhas WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM equipamentos_sala WHERE usuario_id = $1 ORDER BY criado_em, id', [usuarioId]),
     sql('SELECT * FROM vinculos_patch WHERE usuario_id = $1', [usuarioId]),
+    sql('SELECT * FROM vinculos_switch WHERE usuario_id = $1', [usuarioId]),
   ])
 
   const salasPorId = new Map()
@@ -357,13 +382,15 @@ export async function carregarSalas(usuarioId, username) {
       : null
     if (!frente || !portaSwitch || !patchPanel || !switchEquipamento) continue
     frente.vinculo = {
-      equipamentoId: switchEquipamento.id,
-      portaId: portaSwitch.id,
+      tipoDestino: 'switch',
+      idDestino: switchEquipamento.id,
+      portaDestino: portaSwitch.id,
       lado: null,
     }
     portaSwitch.vinculo = {
-      equipamentoId: patchPanel.id,
-      portaId: frente.id,
+      tipoDestino: 'patch_panel',
+      idDestino: patchPanel.id,
+      portaDestino: frente.id,
       lado: 'frente',
     }
   }
@@ -381,14 +408,42 @@ export async function carregarSalas(usuarioId, username) {
       : null
     if (!frente || !portaSwitch || !patchPanel || !switchEquipamento) continue
     frente.vinculo = {
-      equipamentoId: switchEquipamento.id,
-      portaId: portaSwitch.id,
+      tipoDestino: 'switch',
+      idDestino: switchEquipamento.id,
+      portaDestino: portaSwitch.id,
       lado: null,
     }
     portaSwitch.vinculo = {
-      equipamentoId: patchPanel.id,
-      portaId: frente.id,
+      tipoDestino: 'patch_panel',
+      idDestino: patchPanel.id,
+      portaDestino: frente.id,
       lado: 'frente',
+    }
+  }
+
+  // Cabo direto entre portas de switches diferentes: a tabela
+  // vinculos_switch é a fonte da verdade e o vínculo aparece nos dois lados.
+  for (const linha of linhas(resultadoVinculosSwitch)) {
+    const portaA = portaSwitchPorId.get(linha.porta_a_id)
+    const portaB = portaSwitchPorId.get(linha.porta_b_id)
+    const switchA = portaA
+      ? switchPorId.get(switchIdPorPorta.get(portaA.id))
+      : null
+    const switchB = portaB
+      ? switchPorId.get(switchIdPorPorta.get(portaB.id))
+      : null
+    if (!portaA || !portaB || !switchA || !switchB) continue
+    portaA.vinculo = {
+      tipoDestino: 'switch',
+      idDestino: switchB.id,
+      portaDestino: portaB.id,
+      lado: null,
+    }
+    portaB.vinculo = {
+      tipoDestino: 'switch',
+      idDestino: switchA.id,
+      portaDestino: portaA.id,
+      lado: null,
     }
   }
 
@@ -1108,9 +1163,12 @@ export async function salvarSalas(usuarioId, salas) {
       if (valores.numero <= 0) throw erroHttp(400, 'Porta com número inválido')
       const lado = porta.lado === 'verso' ? 'verso' : 'frente'
       let switchPortaId = null
-      if (lado === 'frente' && porta.vinculo?.portaId) {
-        const alvo = texto(porta.vinculo.portaId)
-        if (switchPortaIdsSet.has(alvo)) switchPortaId = alvo
+      if (lado === 'frente') {
+        const alvo = portaDestinoDoVinculo(porta.vinculo).toLowerCase()
+        const tipo = tipoDestinoDoVinculo(porta.vinculo)
+        if ((tipo === null || tipo === 'switch') && switchPortaIdsSet.has(alvo)) {
+          switchPortaId = alvo
+        }
       }
       await executarUpsert(cliente, UPSERT_PATCH_PANEL_PORTA, [
         valores.id,
@@ -1177,10 +1235,12 @@ export async function salvarSalas(usuarioId, salas) {
         porta_switch_id = EXCLUDED.porta_switch_id,
         criado_em = now()`
     for (const { porta } of patchPanelPortas) {
-      if (porta.lado !== 'frente' || !porta.vinculo?.portaId) continue
-      const portaPatchId = texto(porta.id).toLowerCase()
-      const portaSwitchId = texto(porta.vinculo.portaId).toLowerCase()
+      if (porta.lado !== 'frente') continue
+      const tipo = tipoDestinoDoVinculo(porta.vinculo)
+      if (tipo === 'patch_panel') continue
+      const portaSwitchId = portaDestinoDoVinculo(porta.vinculo).toLowerCase()
       if (!switchPortaIdsSet.has(portaSwitchId)) continue
+      const portaPatchId = texto(porta.id).toLowerCase()
       idsVinculos.push(portaPatchId)
       await cliente.query(UPSERT_VINCULO_PATCH, [
         uuid(randomUUID()),
@@ -1194,6 +1254,39 @@ export async function salvarSalas(usuarioId, salas) {
        AND NOT (porta_patch_id = ANY($2::uuid[]))`,
       [usuarioId, idsVinculos]
     )
+
+    // 9. Cabo direto entre portas de switches diferentes. O vínculo é
+    // espelhado no front, então cada par é gravado uma única vez.
+    const switchDaPorta = new Map()
+    for (const { equipamentoId, porta } of switchPortas) {
+      switchDaPorta.set(texto(porta.id).toLowerCase(), equipamentoId)
+    }
+    const paresSwitch = new Map()
+    for (const { porta } of switchPortas) {
+      const tipo = tipoDestinoDoVinculo(porta.vinculo)
+      if (tipo === 'patch_panel') continue
+      const origem = texto(porta.id).toLowerCase()
+      const destino = portaDestinoDoVinculo(porta.vinculo).toLowerCase()
+      if (!switchPortaIdsSet.has(destino)) continue
+      if (destino === origem) continue
+      const origemSwitch = switchDaPorta.get(origem)
+      const destinoSwitch = switchDaPorta.get(destino)
+      if (!origemSwitch || !destinoSwitch || origemSwitch === destinoSwitch) continue
+      const [a, b] = [origem, destino].sort()
+      paresSwitch.set(`${a}:${b}`, [a, b])
+    }
+    await cliente.query(
+      'DELETE FROM vinculos_switch WHERE usuario_id = $1',
+      [usuarioId]
+    )
+    for (const [portaA, portaB] of paresSwitch.values()) {
+      await cliente.query(
+        `INSERT INTO vinculos_switch
+           (id, usuario_id, porta_a_id, porta_b_id)
+         VALUES ($1, $2, $3, $4)`,
+        [randomUUID(), usuarioId, portaA, portaB]
+      )
+    }
 
     // 11. Exclusões (primeiro filhos, depois pais)
     await excluirAusentes(cliente, 'pontos_rede', [...pontoIdsSet], usuarioId)
@@ -1700,6 +1793,17 @@ export async function vincularPatchSwitch(usuarioId, portaPatchId, portaSwitchId
       )
     )
     if (ocupante) throw conflito('Este destino acabou de ser ocupado')
+
+    const ocupanteSwitch = primeiraLinha(
+      await cliente.query(
+        `SELECT id FROM vinculos_switch
+         WHERE usuario_id = $1
+           AND (porta_a_id = $2 OR porta_b_id = $2)
+         LIMIT 1`,
+        [usuarioId, idSwitch]
+      )
+    )
+    if (ocupanteSwitch) throw conflito('Este destino acabou de ser ocupado')
 
     await cliente.query(
       'DELETE FROM vinculos_patch WHERE porta_patch_id = $1 AND usuario_id = $2',

@@ -11,7 +11,12 @@
 
 import { carregarSalas, salvarSalas } from './salas'
 import { agoraISO } from './datas'
-import { calcularEstadoPorta, registrarHistorico } from './racks'
+import {
+  calcularEstadoPorta,
+  criarVinculo,
+  registrarHistorico,
+  vinculoApontaPara,
+} from './racks'
 import { novoId } from './ids'
 
 function criarIdItem() {
@@ -211,16 +216,8 @@ function marcarPortasDoPonto(ponto, { patchPanel, portaVerso, portaFrente, switc
     portaSwitch &&
     !portaSwitch.vinculo
   ) {
-    portaFrente.vinculo = {
-      equipamentoId: switchEquipamento.id,
-      portaId: portaSwitch.id,
-      lado: portaSwitch.lado,
-    }
-    portaSwitch.vinculo = {
-      equipamentoId: patchPanel.id,
-      portaId: portaFrente.id,
-      lado: portaFrente.lado,
-    }
+    portaFrente.vinculo = criarVinculo(switchEquipamento, portaSwitch)
+    portaSwitch.vinculo = criarVinculo(patchPanel, portaFrente)
     registrarHistorico(
       portaFrente,
       `Vinculada a ${switchEquipamento.nome} / porta ${portaSwitch.numero}`
@@ -342,8 +339,16 @@ export function editarPonto(pontoId, dados) {
     )
     // Desfaz o vínculo frente ↔ switch antigo, se foi este ponto quem criou
     if (
-      frenteAntiga?.vinculo?.portaId === portaSwitchAntiga.id &&
-      portaSwitchAntiga.vinculo?.portaId === frenteAntiga.id
+      vinculoApontaPara(
+        frenteAntiga?.vinculo,
+        switchAntigo?.id,
+        portaSwitchAntiga.id
+      ) &&
+      vinculoApontaPara(
+        portaSwitchAntiga?.vinculo,
+        patchPanelAntigo?.id,
+        frenteAntiga?.id
+      )
     ) {
       frenteAntiga.vinculo = null
       portaSwitchAntiga.vinculo = null
@@ -422,8 +427,8 @@ export function excluirPonto(pontoId) {
   if (
     portaFrente &&
     portaSwitch &&
-    portaFrente.vinculo?.portaId === portaSwitch.id &&
-    portaSwitch.vinculo?.portaId === portaFrente.id
+    vinculoApontaPara(portaFrente.vinculo, switchEquipamento.id, portaSwitch.id) &&
+    vinculoApontaPara(portaSwitch.vinculo, patchPanel.id, portaFrente.id)
   ) {
     portaFrente.vinculo = null
     portaSwitch.vinculo = null
@@ -474,8 +479,8 @@ function desfazerCadeiaDoPonto(sala, ponto) {
   if (
     portaFrente &&
     portaSwitch &&
-    portaFrente.vinculo?.portaId === portaSwitch.id &&
-    portaSwitch.vinculo?.portaId === portaFrente.id
+    vinculoApontaPara(portaFrente.vinculo, switchEquipamento.id, portaSwitch.id) &&
+    vinculoApontaPara(portaSwitch.vinculo, patchPanel.id, portaFrente.id)
   ) {
     portaFrente.vinculo = null
     portaSwitch.vinculo = null

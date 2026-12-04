@@ -137,10 +137,16 @@ test('salvar/carregar preserva portas comuns, vínculo do patch e ponto por id',
     )
 
     // O vínculo do patch panel (frente) é espelhado na porta do switch.
+    // Formato novo: { tipoDestino, idDestino, portaDestino, lado }.
     const frenteSalva = pp.portas.find((porta) => porta.lado === 'frente')
-    assert.equal(frenteSalva.vinculo.portaId, rjA1.id)
+    assert.equal(frenteSalva.vinculo.tipoDestino, 'switch')
+    assert.equal(frenteSalva.vinculo.idDestino, switchAId)
+    assert.equal(frenteSalva.vinculo.portaDestino, rjA1.id)
     const rjA1Salvo = a.portas.find((porta) => porta.id === rjA1.id)
-    assert.equal(rjA1Salvo.vinculo.portaId, frente.id)
+    assert.equal(rjA1Salvo.vinculo.tipoDestino, 'patch_panel')
+    assert.equal(rjA1Salvo.vinculo.idDestino, ppId)
+    assert.equal(rjA1Salvo.vinculo.portaDestino, frente.id)
+    assert.equal(rjA1Salvo.vinculo.lado, 'frente')
 
     // O ponto de rede sobrevive pelo id, com o local preservado.
     const pontoSalvo = salaSalva.pontos.find((item) => item.id === pontoId)
@@ -156,6 +162,103 @@ test('salvar/carregar preserva portas comuns, vínculo do patch e ponto por id',
       [usuarioId]
     )
     assert.equal(vinculos.rowCount, 1)
+    // O vínculo legado não vaza para a tabela de cabos diretos.
+    const vinculosDiretos = await sql(
+      'SELECT * FROM vinculos_switch WHERE usuario_id = $1',
+      [usuarioId]
+    )
+    assert.equal(vinculosDiretos.rowCount, 0)
+  } finally {
+    await sql('DELETE FROM usuarios WHERE id = $1', [usuarioId])
+  }
+})
+
+test('cabo direto entre switches é espelhado e gravado em vinculos_switch', { skip: !temBanco }, async () => {
+  const usuarioId = randomUUID()
+  const login = `teste${randomUUID().slice(0, 8)}`
+  try {
+    await sql(
+      `INSERT INTO usuarios (id, nome, nome_usuario, email, senha_hash)
+       VALUES ($1, $2, $3, $4, 'x')`,
+      [usuarioId, 'Teste', login, `${login}@teste.local`]
+    )
+
+    const salaId = randomUUID()
+    const rackId = randomUUID()
+    const switchAId = randomUUID()
+    const switchBId = randomUUID()
+
+    const rjA1 = portaComum(1)
+    const rjB1 = portaComum(1)
+    // O vínculo é espelhado no front: cada porta aponta para a outra.
+    rjA1.vinculo = {
+      tipoDestino: 'switch',
+      idDestino: switchBId,
+      portaDestino: rjB1.id,
+      lado: null,
+    }
+    rjB1.vinculo = {
+      tipoDestino: 'switch',
+      idDestino: switchAId,
+      portaDestino: rjA1.id,
+      lado: null,
+    }
+
+    const switchA = equipamento('switch', 'Switch A', [rjA1], {
+      id: switchAId,
+      rackId,
+    })
+    const switchB = equipamento('switch', 'Switch B', [rjB1], {
+      id: switchBId,
+      rackId,
+      posicaoU: 2,
+    })
+
+    const sala = {
+      id: salaId,
+      nome: 'Sala uplink',
+      codigo: 'UPLINK',
+      tipo: 'Laboratório',
+      cor: 'azul',
+      icone: 'rede',
+      racks: [
+        {
+          id: rackId,
+          salaId,
+          nome: 'Rack uplink',
+          alturaU: 12,
+          equipamentos: [switchA, switchB],
+        },
+      ],
+      pontos: [],
+      pontosRede: [],
+      equipamentos: [],
+      falhas: [],
+    }
+
+    await salvarSalas(usuarioId, [sala])
+    const carregadas = await carregarSalas(usuarioId, login)
+    const equip = carregadas.find((item) => item.id === salaId).racks[0].equipamentos
+    const a = equip.find((item) => item.id === switchAId)
+    const b = equip.find((item) => item.id === switchBId)
+
+    const portaA = a.portas.find((porta) => porta.id === rjA1.id)
+    const portaB = b.portas.find((porta) => porta.id === rjB1.id)
+    assert.equal(portaA.vinculo.tipoDestino, 'switch')
+    assert.equal(portaA.vinculo.idDestino, switchBId)
+    assert.equal(portaA.vinculo.portaDestino, rjB1.id)
+    assert.equal(portaB.vinculo.tipoDestino, 'switch')
+    assert.equal(portaB.vinculo.idDestino, switchAId)
+    assert.equal(portaB.vinculo.portaDestino, rjA1.id)
+
+    // Exatamente um registro relacional, e o par sobrevive sem duplicar.
+    const vinculos = await sql(
+      'SELECT porta_a_id, porta_b_id FROM vinculos_switch WHERE usuario_id = $1',
+      [usuarioId]
+    )
+    assert.equal(vinculos.rowCount, 1)
+    const par = [vinculos.rows[0].porta_a_id, vinculos.rows[0].porta_b_id].sort()
+    assert.deepEqual(par, [rjA1.id, rjB1.id].sort())
   } finally {
     await sql('DELETE FROM usuarios WHERE id = $1', [usuarioId])
   }
