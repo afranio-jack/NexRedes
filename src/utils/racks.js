@@ -59,6 +59,84 @@ function rotuloPortaSimples(porta) {
   return `porta ${porta.numero}`
 }
 
+// ---------- Vínculos entre portas ----------
+// Formato atual: { tipoDestino, idDestino, portaDestino, lado }
+// (tipoDestino: 'patch_panel' | 'switch'; lado só existe no patch panel).
+// Registros antigos ({ equipamentoId, portaId, lado }) continuam sendo aceitos
+// e são normalizados na leitura; a migração do navegador converte os dados
+// que já estiverem no cache/servidor.
+// Um vínculo é sempre bidirecional e as duas portas guardam o espelho.
+
+function tipoDoEquipamento(equipamento) {
+  return equipamento?.tipo === 'switch' ? 'switch' : 'patch_panel'
+}
+
+export function normalizarVinculo(sala, vinculo) {
+  if (!vinculo) return null
+  const idDestino =
+    vinculo.idDestino || vinculo.id_destino || vinculo.equipamentoId || null
+  const portaDestino =
+    vinculo.portaDestino || vinculo.porta_destino || vinculo.portaId || null
+  if (!idDestino || !portaDestino) return null
+  const equipamento = encontrarEquipamentoNaSala(sala, idDestino)
+  const tipoInformado = vinculo.tipoDestino || vinculo.tipo_destino
+  const tipoDestino =
+    tipoInformado === 'switch' || tipoInformado === 'patch_panel'
+      ? tipoInformado
+      : tipoDoEquipamento(equipamento)
+  return {
+    tipoDestino,
+    idDestino,
+    portaDestino,
+    lado: tipoDestino === 'patch_panel' ? vinculo.lado || 'frente' : null,
+  }
+}
+
+export function criarVinculo(equipamentoDestino, portaDestino) {
+  const tipoDestino = tipoDoEquipamento(equipamentoDestino)
+  return {
+    tipoDestino,
+    idDestino: equipamentoDestino.id,
+    portaDestino: portaDestino.id,
+    lado: tipoDestino === 'patch_panel' ? portaDestino.lado || 'frente' : null,
+  }
+}
+
+export function vinculoApontaPara(vinculo, equipamentoId, portaId) {
+  if (!vinculo) return false
+  const idDestino =
+    vinculo.idDestino || vinculo.id_destino || vinculo.equipamentoId
+  const portaDestino =
+    vinculo.portaDestino || vinculo.porta_destino || vinculo.portaId
+  return idDestino === equipamentoId && portaDestino === portaId
+}
+
+export function vinculoApontaParaEquipamento(vinculo, equipamentoId) {
+  if (!vinculo) return false
+  return (
+    (vinculo.idDestino || vinculo.id_destino || vinculo.equipamentoId) ===
+    equipamentoId
+  )
+}
+
+function destinoDoVinculo(vinculo) {
+  if (!vinculo) return null
+  return (
+    vinculo.portaDestino || vinculo.porta_destino || vinculo.portaId || null
+  )
+}
+
+function rotuloLadoVinculo(lado) {
+  if (lado === 'frente') return 'Frente'
+  if (lado === 'verso') return 'Verso'
+  return ''
+}
+
+function descreverDestino(equipamento, porta, lado) {
+  const sufixoLado = lado ? ` › ${rotuloLadoVinculo(lado)}` : ''
+  return `${equipamento.nome}${sufixoLado} › ${rotuloPortaSimples(porta)}`
+}
+
 // ---------- Geração e normalização de portas ----------
 
 // Histórico de eventos da porta (registros feitos no app, com data e hora)
@@ -84,20 +162,22 @@ export function registrarHistorico(porta, textoRegistro) {
   )
 }
 
-// Descrição "EQUIP / porta N (lado)" de um vínculo salvo
+// Descrição "EQUIP › porta N" de um vínculo salvo
 function descricaoVinculoPorId(sala, vinculo) {
-  if (!vinculo) return ''
-  const equipamento = encontrarEquipamentoNaSala(sala, vinculo.equipamentoId)
-  const porta = equipamento && encontrarPorta(equipamento, vinculo.portaId)
+  const normalizado = normalizarVinculo(sala, vinculo)
+  if (!normalizado) return ''
+  const equipamento = encontrarEquipamentoNaSala(sala, normalizado.idDestino)
+  const porta = equipamento && encontrarPorta(equipamento, normalizado.portaDestino)
   if (!equipamento || !porta) return ''
-  const lado = porta.lado ? ` (${porta.lado})` : ''
-  return `${equipamento.nome} / ${rotuloPortaSimples(porta)}${lado}`
+  return descreverDestino(equipamento, porta, normalizado.lado)
 }
 
 function vinculosIguais(a, b) {
   if (!a && !b) return true
   if (!a || !b) return false
-  return a.equipamentoId === b.equipamentoId && a.portaId === b.portaId
+  const idA = a.idDestino || a.id_destino || a.equipamentoId
+  const idB = b.idDestino || b.id_destino || b.equipamentoId
+  return idA === idB && destinoDoVinculo(a) === destinoDoVinculo(b)
 }
 
 // `criarPortaBase` e `gerarPortasDoFormulario` vêm de geracaoPortas.js
@@ -151,21 +231,20 @@ export function portasVerso(equipamento) {
 
 // Busca, na sala, a porta do outro lado de um vínculo
 export function buscarPortaVinculada(sala, porta) {
-  if (!porta?.vinculo) return null
-  const equipamento = encontrarEquipamentoNaSala(sala, porta.vinculo.equipamentoId)
+  const vinculo = normalizarVinculo(sala, porta?.vinculo)
+  if (!vinculo) return null
+  const equipamento = encontrarEquipamentoNaSala(sala, vinculo.idDestino)
   if (!equipamento) return null
-  return {
-    equipamento,
-    porta: encontrarPorta(equipamento, porta.vinculo.portaId),
-  }
+  const outraPorta = encontrarPorta(equipamento, vinculo.portaDestino)
+  if (!outraPorta) return null
+  return { equipamento, porta: outraPorta, vinculo }
 }
 
-// Texto "EQUIP / porta N (lado)" do outro lado do vínculo (para tabelas)
+// Texto "EQUIP › [lado ›] porta N" do outro lado do vínculo (para tabelas)
 export function descricaoVinculo(sala, porta) {
-  const achado = porta?.vinculo ? buscarPortaVinculada(sala, porta) : null
-  if (!achado || !achado.porta) return ''
-  const lado = achado.porta.lado ? ` (${achado.porta.lado})` : ''
-  return `${achado.equipamento.nome} / ${rotuloPortaSimples(achado.porta)}${lado}`
+  const achado = buscarPortaVinculada(sala, porta)
+  if (!achado) return ''
+  return descreverDestino(achado.equipamento, achado.porta, achado.vinculo.lado)
 }
 
 // Resumo de ocupação do rack (falhas não contam como ocupação)
@@ -587,7 +666,7 @@ function limparVinculosDeEquipamento(sala, equipamentoId) {
   for (const rack of sala.racks || []) {
     for (const equipamento of rack.equipamentos || []) {
       for (const porta of equipamento.portas || []) {
-        if (porta.vinculo?.equipamentoId === equipamentoId) {
+        if (vinculoApontaParaEquipamento(porta.vinculo, equipamentoId)) {
           porta.vinculo = null
         }
       }
@@ -674,13 +753,13 @@ function ajustarGrupoPortas(
 function limparPortasRemovidas(sala, equipamento, removidas) {
   if (removidas.length === 0) return
   for (const porta of removidas) {
-    if (porta.vinculo) {
-      const outroEquip = encontrarEquipamentoNaSala(
-        sala,
-        porta.vinculo.equipamentoId
-      )
-      const outraPorta = outroEquip && encontrarPorta(outroEquip, porta.vinculo.portaId)
-      if (outraPorta?.vinculo?.portaId === porta.id) outraPorta.vinculo = null
+    const vinculo = normalizarVinculo(sala, porta.vinculo)
+    if (vinculo) {
+      const outroEquip = encontrarEquipamentoNaSala(sala, vinculo.idDestino)
+      const outraPorta = outroEquip && encontrarPorta(outroEquip, vinculo.portaDestino)
+      if (vinculoApontaPara(outraPorta?.vinculo, equipamento.id, porta.id)) {
+        outraPorta.vinculo = null
+      }
     }
     const pontoId = porta.pontoRede?.pontoId
     if (pontoId) {
@@ -857,50 +936,41 @@ export function salvarPorta(salaId, equipamentoId, portaId, dados) {
   }
 
   // 1. Vínculo — antigo é desfeito dos dois lados; novo é espelhado
-  const vinculoAntigo = porta.vinculo || null
-  const vinculoNovo = dados.vinculo || null
+  const vinculoAntigo = normalizarVinculo(sala, porta.vinculo)
+  const vinculoNovo = normalizarVinculo(sala, dados.vinculo)
   if (vinculoAntigo) {
-    const outroEquip = encontrarEquipamentoNaSala(
-      sala,
-      vinculoAntigo.equipamentoId
-    )
+    const outroEquip = encontrarEquipamentoNaSala(sala, vinculoAntigo.idDestino)
     const outraPorta =
-      outroEquip && encontrarPorta(outroEquip, vinculoAntigo.portaId)
-    if (
-      outraPorta &&
-      outraPorta.vinculo &&
-      outraPorta.vinculo.portaId === portaId
-    ) {
+      outroEquip && encontrarPorta(outroEquip, vinculoAntigo.portaDestino)
+    if (vinculoApontaPara(outraPorta?.vinculo, equipamento.id, portaId)) {
       outraPorta.vinculo = null
     }
   }
   let portaAlvo = null
   if (vinculoNovo) {
-    const alvoEquip = encontrarEquipamentoNaSala(sala, vinculoNovo.equipamentoId)
-    portaAlvo = alvoEquip && encontrarPorta(alvoEquip, vinculoNovo.portaId)
-    if (portaAlvo) {
+    const alvoEquip = encontrarEquipamentoNaSala(sala, vinculoNovo.idDestino)
+    portaAlvo = alvoEquip && encontrarPorta(alvoEquip, vinculoNovo.portaDestino)
+    const mesmoEquipamento = alvoEquip?.id === equipamento.id
+    if (portaAlvo && !(mesmoEquipamento && portaAlvo.id === porta.id)) {
       // Defesa: se o alvo tinha outro vínculo, também desfaz
-      if (portaAlvo.vinculo && portaAlvo.vinculo.portaId !== portaId) {
+      if (portaAlvo.vinculo && !vinculoApontaPara(portaAlvo.vinculo, equipamento.id, porta.id)) {
+        const vinculoAlvo = normalizarVinculo(sala, portaAlvo.vinculo)
         const terceiroEquip = encontrarEquipamentoNaSala(
           sala,
-          portaAlvo.vinculo.equipamentoId
+          vinculoAlvo?.idDestino
         )
         const terceiraPorta =
-          terceiroEquip && encontrarPorta(terceiroEquip, portaAlvo.vinculo.portaId)
-        if (terceiraPorta?.vinculo?.portaId === portaAlvo.id) {
+          terceiroEquip &&
+          encontrarPorta(
+            terceiroEquip,
+            destinoDoVinculo(portaAlvo.vinculo)
+          )
+        if (vinculoApontaPara(terceiraPorta?.vinculo, alvoEquip.id, portaAlvo.id)) {
           terceiraPorta.vinculo = null
         }
       }
-      portaAlvo.vinculo = {
-        equipamentoId: equipamento.id,
-        portaId: porta.id,
-        lado: porta.lado,
-      }
-      porta.vinculo = {
-        equipamentoId: alvoEquip.id,
-        portaId: portaAlvo.id,
-        lado: portaAlvo.lado,
-      }
+      portaAlvo.vinculo = criarVinculo(equipamento, porta)
+      porta.vinculo = criarVinculo(alvoEquip, portaAlvo)
     } else {
       porta.vinculo = null
     }
@@ -1103,14 +1173,12 @@ export function liberarPorta(salaId, equipamentoId, portaId) {
   const porta = equipamento && encontrarPorta(equipamento, portaId)
   if (!porta) return null
 
-  if (porta.vinculo) {
-    const outroEquip = encontrarEquipamentoNaSala(
-      sala,
-      porta.vinculo.equipamentoId
-    )
+  const vinculo = normalizarVinculo(sala, porta.vinculo)
+  if (vinculo) {
+    const outroEquip = encontrarEquipamentoNaSala(sala, vinculo.idDestino)
     const outraPorta =
-      outroEquip && encontrarPorta(outroEquip, porta.vinculo.portaId)
-    if (outraPorta?.vinculo?.portaId === portaId) {
+      outroEquip && encontrarPorta(outroEquip, vinculo.portaDestino)
+    if (vinculoApontaPara(outraPorta?.vinculo, equipamento.id, portaId)) {
       outraPorta.vinculo = null
     }
   }

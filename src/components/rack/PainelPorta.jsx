@@ -48,6 +48,7 @@ import {
   calcularEstadoPorta,
   falhaAtivaDaPorta,
   buscarPortaVinculada,
+  normalizarVinculo,
   portaEmUso,
 } from '../../utils/racks'
 import { pontoDoPainel } from '../../utils/pontos'
@@ -102,7 +103,9 @@ function itemPontoRede(pontoRede) {
 
 function itemPortaVinculada(achado, titulo) {
   if (achado?.porta) {
-    const lado = achado.porta.lado ? ` (${ROTULO_LADO[achado.porta.lado]})` : ''
+    const lado = achado.vinculo?.lado
+      ? ` (${ROTULO_LADO[achado.vinculo.lado]})`
+      : ''
     return {
       titulo,
       icone:
@@ -116,7 +119,7 @@ function itemPortaVinculada(achado, titulo) {
   }
   return {
     titulo,
-    icone: titulo === 'Porta do switch' ? SwitchIcon : PatchPanelIcon,
+    icone: /switch/i.test(titulo) ? SwitchIcon : PatchPanelIcon,
     rotulo: '',
   }
 }
@@ -135,14 +138,18 @@ function itensDaCadeia(sala, equipamento, porta) {
   }
 
   if (equipamento.tipo === 'switch') {
-    const versoDoPP = vinculado?.porta
+    const ligadoAOutroSwitch = vinculado?.equipamento?.tipo === 'switch'
+    const versoDoPP = !ligadoAOutroSwitch && vinculado?.porta
       ? (vinculado.equipamento.portas || []).find(
           (p) => p.numero === vinculado.porta.numero && p.lado === 'verso'
         )
       : null
     return [
-      itemPontoRede(versoDoPP?.pontoRede),
-      itemPortaVinculada(vinculado, 'Patch panel'),
+      itemPontoRede(ligadoAOutroSwitch ? porta.pontoRede : versoDoPP?.pontoRede),
+      itemPortaVinculada(
+        vinculado,
+        ligadoAOutroSwitch ? 'Switch' : 'Patch panel'
+      ),
       {
         titulo: 'Porta do switch',
         icone: SwitchIcon,
@@ -321,7 +328,12 @@ function ResumoPorta({
               <strong className="conexao-nome">
                 {vinculado.equipamento.nome} · porta {vinculado.porta.numero}
               </strong>
-              <p className="conexao-detalhe">Ligada por patch cord</p>
+              <p className="conexao-detalhe">
+                {vinculado.equipamento.tipo === 'switch' &&
+                equipamento.tipo === 'switch'
+                  ? 'Ligada por cabo direto'
+                  : 'Ligada por patch cord'}
+              </p>
             </div>
           </div>
         ) : (
@@ -637,6 +649,7 @@ function FormIndividual({
   onAplicar,
   onCancelar,
   onCriarPonto,
+  onCriarEquipamento,
   onVerPonto,
   versaoPontos = 0,
   ...rest
@@ -654,12 +667,7 @@ function FormIndividual({
     pontoId: porta.pontoRede?.pontoId || null,
     pontoIdentificacao: porta.pontoRede?.identificacao || '',
     pontoLocal: porta.pontoRede?.local || '',
-    vinculo: porta.vinculo
-      ? {
-          equipamentoId: porta.vinculo.equipamentoId,
-          portaId: porta.vinculo.portaId,
-        }
-      : null,
+    vinculo: normalizarVinculo(sala, porta.vinculo),
     categoriaCabo: porta.categoriaCabo || '',
     comprimentoM: porta.comprimentoM ?? '',
     velocidade: porta.velocidade || 'auto',
@@ -827,6 +835,7 @@ function FormIndividual({
             porta={porta}
             valor={form.vinculo}
             aoAlterar={(novo) => atualizar('vinculo', novo)}
+            onCriarEquipamento={onCriarEquipamento}
           />
         )}
         {eVerso && (
@@ -1263,12 +1272,15 @@ export default function PainelPorta({
         })
       }
       if (equipamento.tipo === 'patch_panel' && porta.lado === 'frente') {
-        if (dados.vinculo?.portaId) {
+        const destino = normalizarVinculo(sala, dados.vinculo)
+        const portaSwitchId =
+          destino?.tipoDestino === 'switch' ? destino.portaDestino : null
+        if (portaSwitchId) {
           await api('/vinculos-patch', {
             metodo: 'POST',
             corpo: {
               portaPatchId: porta.id,
-              portaSwitchId: dados.vinculo.portaId,
+              portaSwitchId,
             },
           })
         } else {
@@ -1512,6 +1524,7 @@ export default function PainelPorta({
             onAplicar={(dados) => salvarComPontoNaApi(portaAtiva, dados)}
             onCancelar={pedirParaFechar}
             onCriarPonto={() => pedirNavegacaoParaPontos(null)}
+            onCriarEquipamento={onVoltarRack}
             onVerPonto={(pontoId) => pedirNavegacaoParaPontos(pontoId)}
             versaoPontos={versaoPontos}
           />

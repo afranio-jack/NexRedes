@@ -1,16 +1,15 @@
 // Seletor de vínculo em duas etapas — substitui o antigo <select> gigante
 // da seção "Vínculos" do painel da porta:
-// - Etapa 1: escolher o equipamento alvo (patch panel ao editar uma porta
-//   de switch; switch ao editar a frente de um patch panel), com campo de
-//   busca quando há mais de um candidato;
+// - Etapa 1: escolher o TIPO do destino (patch panel ou switch) e o
+//   equipamento alvo, com campo de busca quando há mais de um candidato;
 // - Etapa 2: escolher a porta numa GRADE VISUAL numerada (como a faixa da
 //   página): livres clicáveis, ocupadas desabilitadas com tooltip mostrando
 //   a que estão vinculadas e a selecionada em destaque forte.
 // Atalhos: "Usar próxima porta livre" e digitação rápida por número.
-// O lado (frente/verso) é sempre determinado pelo contexto — porta de
-// switch vincula pela FRENTE do patch panel; frente do patch panel vincula
-// a uma porta de switch — por isso o alternador fica oculto e um rótulo
-// explica a conexão.
+// Regras: porta de switch pode ligar a um patch panel (sempre pela FRENTE,
+// por patch cord) ou diretamente a outra porta de switch (cabo direto); a
+// frente do patch panel liga apenas a uma porta de switch. O próprio switch
+// em edição nunca aparece como destino.
 // GradePortasVinculo é exportada à parte para o PontoModal reutilizar.
 
 import { useMemo, useRef, useState } from 'react'
@@ -25,7 +24,10 @@ import {
   listarSwitches,
   portasComuns,
   buscarPortaVinculada,
+  criarVinculo,
   descricaoVinculo,
+  normalizarVinculo,
+  vinculoApontaPara,
 } from '../../utils/racks'
 import { ROTULO_LADO, rotuloPortaCurto } from './opcoes'
 
@@ -202,7 +204,7 @@ export function GradePortasVinculo({
   )
 }
 
-// ---------- Seletor em duas etapas (equipamento → porta) ----------
+// ---------- Seletor em duas etapas (tipo → equipamento → porta) ----------
 
 // A frente do patch panel liga apenas a portas comuns do switch.
 function portasAlvoDoEquipamento(equipamento) {
@@ -221,33 +223,50 @@ function totalPortas(equipamento) {
   return portasAlvoDoEquipamento(equipamento).length
 }
 
+function nomeDoTipo(tipo) {
+  return tipo === 'patch_panel' ? 'patch panel' : 'switch'
+}
+
 export default function SeletorVinculo({
   sala,
   equipamento,
   porta,
   valor,
   aoAlterar,
+  onCriarEquipamento,
 }) {
-  const alvoPatchPanel = equipamento.tipo === 'switch'
-  const candidatos = alvoPatchPanel
-    ? listarPatchPanels(sala)
-    : listarSwitches(sala)
+  const aceitaSwitch = equipamento.tipo === 'switch'
+  const vinculoAtual = normalizarVinculo(sala, valor)
+  const [tipoAlvo, setTipoAlvo] = useState(
+    () => (aceitaSwitch ? vinculoAtual?.tipoDestino : 'switch') || 'patch_panel'
+  )
   const [trocando, setTrocando] = useState(false)
   const [equipamentoId, setEquipamentoId] = useState(
-    () => valor?.equipamentoId || ''
+    () => vinculoAtual?.idDestino || ''
   )
   const [busca, setBusca] = useState('')
 
   // Livre = sem vínculo, exceto o espelho da própria porta em edição
   // (regra "uma mesma porta/lado não pode ter dois vínculos")
   function estaLivre(candidata) {
-    return !candidata.vinculo || candidata.vinculo.portaId === porta.id
+    return (
+      !candidata.vinculo ||
+      vinculoApontaPara(candidata.vinculo, equipamento.id, porta.id)
+    )
   }
 
   function motivoOcupada(candidata) {
     const vinculo = descricaoVinculo(sala, candidata)
     return vinculo ? `ligada a ${vinculo}` : 'em uso'
   }
+
+  const candidatos = useMemo(() => {
+    const lista =
+      tipoAlvo === 'patch_panel'
+        ? listarPatchPanels(sala)
+        : listarSwitches(sala)
+    return lista.filter((item) => item.id !== equipamento.id)
+  }, [sala, tipoAlvo, equipamento.id])
 
   const unico = candidatos.length === 1
   const equipamentoAlvo = unico
@@ -266,44 +285,38 @@ export default function SeletorVinculo({
 
   const portasAlvo = useMemo(() => {
     if (!equipamentoAlvo) return []
-    const lista = portasAlvoDoEquipamento(equipamentoAlvo).sort(
+    return portasAlvoDoEquipamento(equipamentoAlvo).sort(
       (a, b) => a.numero - b.numero
     )
-    return lista
   }, [equipamentoAlvo])
 
-  const achado = valor
-    ? buscarPortaVinculada(sala, { vinculo: valor })
+  const achado = vinculoAtual
+    ? buscarPortaVinculada(sala, { vinculo: vinculoAtual })
     : null
-  const mostraResumo = Boolean(valor) && !trocando
+  const mostraResumo = Boolean(vinculoAtual) && !trocando
+  const selecaoId =
+    equipamentoAlvo && vinculoAtual?.idDestino === equipamentoAlvo.id
+      ? vinculoAtual.portaDestino
+      : null
+
+  function trocarTipo(tipo) {
+    if (tipo === tipoAlvo) return
+    setTipoAlvo(tipo)
+    setEquipamentoId('')
+    setBusca('')
+  }
 
   function selecionarPortaAlvo(portaEscolhida) {
     setTrocando(false)
-    aoAlterar({
-      equipamentoId: equipamentoAlvo.id,
-      portaId: portaEscolhida.id,
-    })
-  }
-
-  if (candidatos.length === 0) {
-    return (
-      <p className="painel-nota">
-        {alvoPatchPanel
-          ? 'Nenhum patch panel nesta sala. Cadastre um na aba Racks da sala.'
-          : 'Nenhum switch nesta sala. Cadastre um na aba Racks da sala.'}
-      </p>
-    )
+    aoAlterar(criarVinculo(equipamentoAlvo, portaEscolhida))
   }
 
   if (mostraResumo) {
+    const Icone = achado?.equipamento?.tipo === 'switch' ? SwitchIcon : PatchPanelIcon
     return (
       <div className="vinculo-resumo">
         <span className="vinculo-resumo-icone" aria-hidden="true">
-          {achado?.equipamento?.tipo === 'switch' ? (
-            <SwitchIcon size={16} />
-          ) : (
-            <PatchPanelIcon size={16} />
-          )}
+          <Icone size={16} />
         </span>
         <div className="vinculo-resumo-texto">
           {achado?.porta ? (
@@ -311,8 +324,8 @@ export default function SeletorVinculo({
               <strong>{achado.equipamento.nome}</strong>
               <span>
                 Porta {achado.porta.numero}
-                {achado.porta.lado
-                  ? ` (${ROTULO_LADO[achado.porta.lado]})`
+                {achado.vinculo.lado
+                  ? ` (${ROTULO_LADO[achado.vinculo.lado]})`
                   : ''}
               </span>
             </>
@@ -324,15 +337,13 @@ export default function SeletorVinculo({
           )}
         </div>
         <div className="vinculo-resumo-acoes">
-          {achado?.porta && (
-            <button
-              type="button"
-              className="vinculo-btn"
-              onClick={() => setTrocando(true)}
-            >
-              Trocar
-            </button>
-          )}
+          <button
+            type="button"
+            className="vinculo-btn"
+            onClick={() => setTrocando(true)}
+          >
+            Trocar
+          </button>
           <button
             type="button"
             className="vinculo-btn perigo"
@@ -348,12 +359,61 @@ export default function SeletorVinculo({
     )
   }
 
-  const notaLado = alvoPatchPanel
-    ? 'A porta do switch conecta pela FRENTE do patch panel (lado do switch), por patch cord.'
-    : 'A frente do patch panel conecta a uma porta do switch por patch cord.'
+  if (candidatos.length === 0) {
+    const tipo = nomeDoTipo(tipoAlvo)
+    return (
+      <div className="vinculo-vazio">
+        <p className="painel-nota">Não existe nada conectado.</p>
+        <p className="painel-nota">
+          {tipoAlvo === 'switch' && aceitaSwitch
+            ? 'Nenhum outro switch nesta sala para ligar diretamente.'
+            : `Nenhum ${tipo} disponível nesta sala.`}
+        </p>
+        {onCriarEquipamento && (
+          <button
+            type="button"
+            className="vinculo-btn"
+            onClick={onCriarEquipamento}
+          >
+            Cadastrar {tipo}
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  const notaLado =
+    tipoAlvo === 'patch_panel'
+      ? 'A porta do switch conecta pela FRENTE do patch panel (lado do switch), por patch cord.'
+      : equipamento.tipo === 'switch'
+        ? 'As duas portas de switch são ligadas por um cabo direto, sem patch panel no meio.'
+        : 'A frente do patch panel conecta a uma porta do switch por patch cord.'
 
   return (
     <div className="vinculo-seletor">
+      {aceitaSwitch && (
+        <div className="vinculo-tipos" role="group" aria-label="Tipo de destino">
+          <button
+            type="button"
+            className={`vinculo-tipo${tipoAlvo === 'patch_panel' ? ' ativo' : ''}`}
+            aria-pressed={tipoAlvo === 'patch_panel'}
+            onClick={() => trocarTipo('patch_panel')}
+          >
+            <PatchPanelIcon size={14} />
+            Patch Panel
+          </button>
+          <button
+            type="button"
+            className={`vinculo-tipo${tipoAlvo === 'switch' ? ' ativo' : ''}`}
+            aria-pressed={tipoAlvo === 'switch'}
+            onClick={() => trocarTipo('switch')}
+          >
+            <SwitchIcon size={14} />
+            Switch
+          </button>
+        </div>
+      )}
+
       <p className="painel-nota">{notaLado}</p>
 
       {candidatos.length > 1 && !equipamentoAlvo && (
@@ -438,12 +498,12 @@ export default function SeletorVinculo({
           <GradePortasVinculo
             titulo={`Portas de ${equipamentoAlvo.nome}`}
             rotulo={
-              alvoPatchPanel
+              equipamentoAlvo.tipo === 'patch_panel'
                 ? 'Escolha a porta da frente do patch panel'
                 : 'Escolha a porta do switch'
             }
             portas={portasAlvo}
-            selecaoId={valor?.portaId || null}
+            selecaoId={selecaoId}
             estaLivre={estaLivre}
             rotuloOcupada={motivoOcupada}
             aoSelecionar={selecionarPortaAlvo}

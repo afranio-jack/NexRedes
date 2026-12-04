@@ -10,7 +10,7 @@ import { estadoPortaInfo, rotuloTeste } from './opcoes'
 
 const COLUNAS = [
   { chave: 'numero', label: 'Porta' },
-  { chave: 'frente', label: 'Frente → porta do switch' },
+  { chave: 'frente', label: 'Frente → vínculo' },
   { chave: 'verso', label: 'Verso → ponto de rede' },
   { chave: 'local', label: 'Local do ponto' },
   { chave: 'categoriaCabo', label: 'Categoria do cabo' },

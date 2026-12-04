@@ -25,7 +25,7 @@ const COLUNAS = [
   { chave: 'status', label: 'Status' },
   { chave: 'dispositivo', label: 'Dispositivo conectado' },
   { chave: 'pontoRede', label: 'Ponto de rede' },
-  { chave: 'vinculo', label: 'Patch panel / porta' },
+  { chave: 'vinculo', label: 'Vínculo' },
   { chave: 'categoriaCabo', label: 'Categoria do cabo' },
   { chave: 'velocidade', label: 'Velocidade' },
   { chave: 'poe', label: 'PoE' },

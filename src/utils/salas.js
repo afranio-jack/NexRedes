@@ -5,7 +5,10 @@
 import { ICONES_SALA, CORES_SALA } from '../components/sala/opcoes'
 import { usuarioDaSessao, carimbarDono } from './sessao'
 import { obterSalas, definirSalas, agendarGravacao } from './neon-store'
-import { migrarTiposDispositivoRemovidos } from './migracao'
+import {
+  migrarTiposDispositivoRemovidos,
+  migrarVinculos,
+} from './migracao'
 import { novoId } from './ids'
 
 export { aguardarUltimaGravacao } from './neon-store'
@@ -47,6 +50,9 @@ export function carregarSalas() {
   // Migra valores legados (tipos de dispositivo removidos); salva apenas
   // quando algo mudou — idempotente.
   if (migrarTiposDispositivoRemovidos(doUsuario) > 0) {
+    salvarSalas(doUsuario)
+  }
+  if (migrarVinculos(doUsuario) > 0) {
     salvarSalas(doUsuario)
   }
   return doUsuario

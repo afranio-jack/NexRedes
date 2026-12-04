@@ -246,7 +246,8 @@ export default function PaginaSwitch({
       const achado = buscarPortaVinculada(sala, porta)
       if (achado?.porta) {
         return {
-          Icone: PatchPanelIcon,
+          Icone:
+            achado.equipamento.tipo === 'switch' ? SwitchIcon : PatchPanelIcon,
           nome: achado.equipamento.nome,
           title: `Vinculada a ${achado.equipamento.nome} / ${rotuloPortaCurto(achado.porta)}`,
         }
