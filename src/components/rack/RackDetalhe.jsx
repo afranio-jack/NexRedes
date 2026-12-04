@@ -150,10 +150,6 @@ export default function RackDetalhe({
       </header>
 
       <section className="rack-vista-bloco">
-        <h2>
-          <RackIcon size={18} />
-          Vista frontal
-        </h2>
         <RackVista
           rack={rack}
           sala={sala}
