@@ -1,0 +1,129 @@
+🔹 CAMADA 1 — Núcleo obrigatório (inegociável)
+1.1 Banco de dados de inventário
+O coração do sistema. Você modela um banco que guarda a cadeia física da rede:
+
+Ponto de rede → Patch panel/porta → Porta do switch → Categoria do cabo
+Tabelas sugeridas:
+
+Tabela	Campos principais
+ponto_rede	id, sala, identificação, tomada
+patch_panel	id, rack, porta, identificação
+switch	id, rack, modelo, qtd_portas
+porta_switch	id, switch_id, numero, status
+link	id, ponto_id, patch_id, porta_switch_id, categoria
+categoria_cabo	id, nome (Cat5e, Cat6, Cat6a...)
+
+O que você programa: CRUD (criar, ler, atualizar, deletar) para cada entidade, mais a lógica de "amarrar" um ponto ao switch passando pelo patch panel.
+
+1.2 Gerador de etiquetas de identificação
+Você define uma nomenclatura (padrão de nome) e o software gera as etiquetas para imprimir/colar.
+
+Exemplo de padrão que sua equipe pode adotar:
+
+text
+P01-2A-PP03-SW1-P12
+│   │   │    │   └─ Porta 12 do switch
+│   │   │    └───── Switch 1
+│   │   └────────── Porta 3 do patch panel
+│   └────────────── Sala 2A
+└────────────────── Ponto 01
+O que você programa: uma tela que monta o nome a partir dos dados do banco + uma saída (PDF, PNG, planilha, ou texto formatado para impressora de etiqueta).
+
+1.3 Registro de testes de certificação com validação automática
+O técnico mede o cabo com um certificador (Fluke etc.) e o software:
+
+Recebe os valores (digitados)
+
+Compara com os limites da norma (TIA/EIA-568, ISO/IEC 11801)
+
+Retorna PASS ou FAIL automaticamente
+
+Parâmetros medidos:
+
+Parâmetro	O que é	Limite (exemplo Cat6)
+Atenuação	Perda de sinal (dB)	≤ 21,3 dB @100MHz
+NEXT	Crosstalk na mesma ponta	≥ 39,9 dB
+Return Loss	Reflexão por impedância	≥ 18,0 dB
+Comprimento	Tamanho elétrico	≤ 100 m
+Delay Skew	Atraso entre pares	≤ 50 ns
+Wire Map	Ordem dos fios	T568A ou B
+
+⚠️ Detalhe crítico: os limites mudam conforme categoria, classe ISO, tipo de medição (link vs. canal) e frequência. O software precisa saber o contexto antes de comparar.
+
+🔹 CAMADA 2 — Diferenciais que sua equipe escolheu
+
+2.1 Painel/dashboard web de consulta ao inventário
+
+Telas típicas:
+
+Lista de pontos com filtro (por sala, switch, categoria)
+
+Busca por identificação
+
+Status de certificação (quantos PASS, quantos FAIL)
+
+Total de portas livres vs. ocupadas por switch
+
+2.2 Exportador de relatório de certificação em PDF
+Gera um PDF formal com os resultados dos testes — o tipo de documento que se entrega ao cliente no aceite da obra.
+
+Conteúdo típico do PDF:
+
+Cabeçalho: projeto, cliente, data, norma aplicada
+
+Tabela: ponto → patch → switch → categoria
+
+Resultado de cada link: PASS/FAIL + valores medidos
+
+Resumo: X% aprovado, Y links com falha
+
+🔹 CAMADA 3 — Extras
+
+3.1 Login/autenticação de usuários
+
+Uma tela de login simples
+
+Um único usuário admin (ou credenciais fixas em variável de ambiente)
+
+Recuperação de senha facíl
+
+3.2 Visualização de portas e conectividade (Switch Port Mapping)
+É uma tela que desenha o switch fisicamente, mostrando cada porta e o que está conectado nela, com base nos dados já cadastrados no inventário. É uma visualização puramente informativa — não altera, não edita, não escreve nada no banco.
+
+Serve para o operador bater o olho e entender rapidamente o estado do switch, sem precisar abrir tabelas ou relatórios.
+
+Como fica na tela:
+┌─────────────────────────────────────────────────────┐
+│  SWITCH 1 — Rack A — 24 portas                      │
+├─────────────────────────────────────────────────────┤
+│                                                     │
+│   [01]  [02]  [03]  [04]  [05]  [06]  [07]  [08]    │
+│   [09]  [10]  [11]  [12]  [13]  [14]  [15]  [16]    │
+│   [17]  [18]  [19]  [20]  [21]  [22]  [23]  [24]    │
+│                                                     │
+└─────────────────────────────────────────────────────┘
+Cada porta mostra apenas o número. Ao passar o mouse (ou em um painel lateral), aparece a informação textual:
+
+text
+Porta 01
+  Ponto:      P01 — Sala 2A — Tomada 01
+  Patch:      PP2 — Porta 3
+  Categoria:  Cat6
+  Teste:      PASS
+Portas sem link cadastrado mostram apenas:
+
+text
+Porta 04
+  — livre —
+O que você programa
+Uma tela que desenha o switch com todas as portas na disposição física (fileiras, numeração sequencial)
+
+Sem modificar no banco de dados — a tela é apenas de leitura; nenhuma interação altera o banco
+
+Painel de detalhes (ao lado ou em tooltip) mostrando, para a porta selecionada/em foco:
+
+Ponto de rede
+
+Patch panel e porta
+
+Categoria do cabo
