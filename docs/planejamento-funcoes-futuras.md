@@ -4,35 +4,46 @@ Este documento reúne funcionalidades de menor urgência para avaliação e plan
 
 ## 1. Informar andar e bloco da sala
 
-- Adicionar ao formulário de salas campos para registrar o andar e o bloco em que cada sala está localizada.
-- Considerar esses dados na visualização e identificação das salas.
-- Definir validação e obrigatoriedade dos campos conforme as necessidades do projeto.
+- Adicionar ao formulário de salas os campos **Andar** e **Bloco**.
+- O andar deve aceitar somente números, ser obrigatório e ter o **1º andar** como valor padrão.
+- O bloco deve ser um campo de texto livre e opcional.
+- Exibir andar e bloco nos detalhes e nas etiquetas da sala.
 
 ## 2. Organizações e acesso compartilhado à rede
 
-- Permitir que uma pessoa usuária crie uma organização ou empresa, ou seja adicionada a uma organização existente.
-- Associar os dados e a rede à organização, em vez de manter redes isoladas por usuário.
-- Permitir convidar e gerenciar integrantes da organização.
-- Definir níveis de acesso:
-  - **Administradores:** podem editar a rede.
-  - **Usuários comuns:** podem visualizar a rede e registrar reclamações ou informar possíveis erros em conexões.
-- Planejar como serão tratados convites, permissões e o acesso aos dados da organização.
+- Permitir que uma pessoa usuária participe de várias organizações, seja criando uma ou sendo adicionada a uma existente.
+- Os dados da rede devem pertencer à organização, não ficar isolados por usuário.
+- Cada organização terá uma rede, que pode ser segmentada em diferentes VLANs; não haverá várias redes independentes dentro da mesma organização.
+- Permitir convidar integrantes por meio de um link com token único e temporário.
+- Definir os seguintes níveis de acesso:
+  - **Administrador:** pode editar a rede e promover outros integrantes a administradores.
+  - **Usuário comum:** pode visualizar a rede e registrar reclamações sobre possíveis erros nas conexões.
+  - **Convidado:** recebe acesso temporário por link com token e pode visualizar e reclamar sobre a conexão a que o link dá acesso.
+- Ao registrar uma reclamação sobre uma conexão, solicitar o computador, o ponto de rede, a sala e a descrição do erro.
+- Permitir que administradores respondam às reclamações, marquem-nas como resolvidas ou as descartem.
+- Definir com mais detalhe quem pode criar e excluir organizações; a criação de uma organização deve atribuir o papel de administrador à pessoa criadora.
 
 ## 3. Visualizar a topologia da rede
 
 - Criar uma página para visualizar graficamente a topologia da rede.
-- Mostrar os dispositivos e suas conexões em uma representação visual semelhante a um mapa mental.
-- Facilitar a compreensão das conexões entre salas e equipamentos.
-- Considerar recursos de navegação pelo diagrama, especialmente quando a rede tiver muitos elementos.
+- Mostrar salas, switches, roteadores, dispositivos, pontos de acesso (APs) e conexões.
+- Organizar os elementos automaticamente; não será necessário mover elementos manualmente.
+- Exibir poucas informações inicialmente e permitir que a pessoa usuária clique em um objeto para expandir e consultar mais detalhes e suas conexões.
+- Permitir filtrar a visualização por sala, bloco e andar.
+- Incluir recursos para ampliar/reduzir, pesquisar dispositivos e exportar ou imprimir o diagrama.
+- Representar os APs na topologia, mas não desenhar as conexões Wi-Fi dos dispositivos.
 
 ## 4. Gerar QR codes para etiquetas
 
-- Adicionar à área de etiquetas uma função para gerar um QR code único para cada etiqueta.
-- Fazer com que a leitura do QR code abra a página do site que exibe o item identificado pela etiqueta.
-- Definir como serão construídos os endereços de acesso e como o acesso à página será controlado.
+- Incluir um QR code único na etiqueta de cada item.
+- Ao ler o código, abrir a página de detalhes da sala, dispositivo ou conexão identificada e permitir registrar uma reclamação sobre erros naquela conexão.
+- Para quem não estiver autenticado, oferecer acesso de convidado limitado à visualização e a reclamações sobre a conexão correspondente ao QR code.
+- Se a pessoa estiver autenticada e tiver acesso à organização, disponibilizar os recursos permitidos pelo papel dela.
+- Manter o endereço do QR code estável: renomear ou excluir o item não deve invalidar o código. Se o item tiver sido removido, a página deve informar que ele não está mais disponível, sem perder a validade do endereço.
+- A geração do QR code deve fazer parte da criação/impressão da etiqueta.
 
 ## 5. Registrar conexão Wi-Fi nos dispositivos
 
-- Permitir informar que um dispositivo se conecta à rede por Wi-Fi.
-- Exibir o tipo de conexão do dispositivo de forma clara, distinguindo Wi-Fi de conexões cabeadas.
-- Definir quais dados da conexão sem fio devem ser registrados e exibidos.
+- Permitir indicar o Wi-Fi como tipo de conexão de um dispositivo, sem registrar SSID ou credenciais.
+- Não armazenar senhas de Wi-Fi.
+- Não desenhar as conexões sem fio dos dispositivos na topologia; os pontos de acesso (APs) devem continuar aparecendo como elementos da rede.
