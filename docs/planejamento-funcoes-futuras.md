@@ -24,3 +24,15 @@ Este documento reúne funcionalidades de menor urgência para avaliação e plan
 - Mostrar os dispositivos e suas conexões em uma representação visual semelhante a um mapa mental.
 - Facilitar a compreensão das conexões entre salas e equipamentos.
 - Considerar recursos de navegação pelo diagrama, especialmente quando a rede tiver muitos elementos.
+
+## 4. Gerar QR codes para etiquetas
+
+- Adicionar à área de etiquetas uma função para gerar um QR code único para cada etiqueta.
+- Fazer com que a leitura do QR code abra a página do site que exibe o item identificado pela etiqueta.
+- Definir como serão construídos os endereços de acesso e como o acesso à página será controlado.
+
+## 5. Registrar conexão Wi-Fi nos dispositivos
+
+- Permitir informar que um dispositivo se conecta à rede por Wi-Fi.
+- Exibir o tipo de conexão do dispositivo de forma clara, distinguindo Wi-Fi de conexões cabeadas.
+- Definir quais dados da conexão sem fio devem ser registrados e exibidos.
