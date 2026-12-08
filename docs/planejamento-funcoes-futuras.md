@@ -51,7 +51,7 @@ Este documento reúne funcionalidades de menor urgência para avaliação e plan
 - Ao ler o código, abrir a página de detalhes da sala, dispositivo ou conexão identificada e permitir registrar uma reclamação sobre erros naquela conexão.
 - Para quem não estiver autenticado, oferecer acesso de convidado limitado à visualização e a reclamações sobre a conexão correspondente ao QR code.
 - Se a pessoa estiver autenticada e tiver acesso à organização, disponibilizar os recursos permitidos pelo papel dela.
-- Manter o endereço do QR code estável: renomear ou excluir o item não deve invalidar o código. Se o item tiver sido removido, a página deve informar que ele não está mais disponível, sem revelar dados de outra organização.
+- Manter o endereço do QR code estável: renomear ou excluir o item não deve invalidar o código. Se o item tiver sido removido, a página deve informar que ele não está mais disponível, sem expor dados internos.
 - A geração do QR code deve fazer parte da criação/impressão da etiqueta.
 - Usar identificadores aleatórios ou não sequenciais no QR code; não usar IDs internos previsíveis como mecanismo de autorização.
 - Separar o QR code de um link de convite temporário: o código identifica o item, enquanto o acesso continua controlado pela sessão ou pelo token de convidado.
@@ -64,10 +64,33 @@ Este documento reúne funcionalidades de menor urgência para avaliação e plan
 - Não armazenar senhas de Wi-Fi.
 - Não desenhar as conexões sem fio dos dispositivos na topologia; os pontos de acesso (APs) devem continuar aparecendo como elementos da rede.
 
+## 6. Tornar a pesquisa funcional
+
+- Fazer o campo de pesquisa filtrar os dados cadastrados, em vez de apenas aceitar texto.
+- Pesquisar por termos relevantes ao contexto da tela, como nome e código da sala, prédio, rack, equipamento, modelo, endereço IP, ponto de rede e identificação da porta.
+- Atualizar os resultados conforme a pessoa digita e permitir limpar a pesquisa facilmente.
+- Combinar pesquisa com os filtros já disponíveis, preservando a seleção e os critérios de ordenação.
+- Exibir estados claros para pesquisa vazia, nenhum resultado e erro ao carregar os dados.
+- Garantir que os resultados respeitem a sessão e as permissões da pessoa usuária; em redes grandes, aplicar a pesquisa no servidor com paginação e limites apropriados.
+- Adicionar testes para correspondências, ausência de resultados, combinação de filtros e isolamento dos dados.
+
+## 7. Implementar uma assistente de IA para organização da rede
+
+- Criar uma assistente dentro do NexRedes que ajude a consultar e organizar a infraestrutura da empresa usando os dados da rede disponíveis para a pessoa usuária.
+- Permitir perguntas em linguagem natural sobre salas, racks, equipamentos, portas, pontos, falhas e testes; responder com informações rastreáveis aos registros consultados.
+- Oferecer sugestões práticas, como identificar portas livres, apontar possíveis inconsistências ou propor uma organização de equipamentos, explicando os critérios usados.
+- Na primeira versão, manter a assistente somente para consulta e recomendações; qualquer alteração na rede deve ser apresentada como proposta e exigir confirmação explícita antes de ser aplicada.
+- Consultar os dados por meio de endpoints do servidor com autenticação e autorização, sem enviar credenciais ou dados de outras organizações ao provedor de IA.
+- Guardar chaves de provedores de IA somente em variáveis de ambiente do servidor; não expô-las no navegador nem registrá-las em logs.
+- Definir quais dados podem ser enviados ao modelo, minimizar e remover dados pessoais ou sensíveis que não sejam necessários e informar à pessoa usuária quando dados forem processados por um serviço externo.
+- Tratar respostas do modelo como sugestões, validar qualquer ação no servidor e impedir que conteúdo fornecido pelo modelo contorne permissões ou validações.
+- Aplicar limites de uso, tamanho de contexto e frequência; registrar métricas e erros sem armazenar conteúdo sensível desnecessariamente.
+- Testar respostas baseadas nos dados autorizados, isolamento entre usuários/organizações, recusas seguras e confirmação antes de alterações.
+
 ## Requisitos gerais de segurança e escalabilidade
 
 - Aplicar isolamento por organização em cada consulta e operação no backend.
-- Mantener autenticação HTTPS com cookies seguros, `HttpOnly`, `Secure` em produção e `SameSite`, além de proteção contra CSRF.
+- Manter autenticação HTTPS com cookies seguros, `HttpOnly`, `Secure` em produção e `SameSite`, além de proteção contra CSRF.
 - Validar entradas, limitar o tamanho das requisições e proteger rotas sensíveis contra tentativas excessivas.
 - Não confiar somente nas regras visuais da interface para controlar permissões.
 - Registrar ações relevantes em auditoria, mantendo tokens, senhas e dados sensíveis fora dos logs.
