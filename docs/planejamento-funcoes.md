@@ -4,13 +4,13 @@ Este documento reúne as ideias para evolução do site e serve somente como reg
 
 ## 1. Adaptar a interface para dispositivos móveis
 
-- Suportar proporções verticais entre aproximadamente `19,5:9` e `20:9` (cerca de `9:19,5` a `9:20` em retrato).
-- Priorizar layouts mais altos e estreitos, com conteúdo adaptável à largura da tela.
-- Ajustar navegação, textos, botões e diagramas para celulares.
-- Preservar o uso correto em tablets e computadores.
+- Criar uma interface própria para celular, com menos informações visíveis ao mesmo tempo e submenus para acessar o conteúdo secundário.
+- Manter no celular todas as funções disponíveis na versão para computador, reorganizando os controles e o conteúdo para a tela menor.
+- Exibir mais informações simultaneamente na versão para computador.
+- Não definir um tamanho mínimo de tela suportado.
 - Manter compatibilidade com as tecnologias já utilizadas pelo site.
 - Utilizar uma identidade visual compatível com o design atual.
-- Garantir que filtros, tabelas, diagramas e ações administrativas sejam utilizáveis em telas estreitas.
+- Garantir que filtros, tabelas, diagramas e ações administrativas estejam disponíveis e utilizáveis em celulares, tablets e computadores.
 - Aplicar validações visuais e mensagens de erro no navegador sem substituir as validações obrigatórias da API.
 
 ## 2. Separar cada tela em um arquivo próprio
@@ -25,8 +25,7 @@ Este documento reúne as ideias para evolução do site e serve somente como reg
 ## 3. Criar uma tela única de apresentação e boas-vindas
 
 - Apresentar o propósito do site.
-- Informar sobre o site em uma seção “Sobre o site”.
-- Apresentar os colaboradores em uma seção “Colaboradores”.
+- Deixar em aberto o conteúdo das seções “Sobre o site” e “Colaboradores” até um planejamento posterior; não inserir informações fictícias.
 - Disponibilizar um botão para acessar a tela de login.
 - Disponibilizar uma opção para acessar a criação de conta, que já existe no projeto.
 - Usar elementos visuais compatíveis com a identidade atual do site.
@@ -49,6 +48,9 @@ Este documento reúne as ideias para evolução do site e serve somente como reg
 - Ampliar o campo existente de seleção de switches.
 - Permitir selecionar switches pertencentes a salas diferentes da sala atual.
 - Manter a seleção atual de switches de outras origens compatível com o formulário existente.
+- Cada conexão deve ligar uma porta de um switch a uma porta de outro switch. Permitir várias conexões entre o mesmo par de switches.
+- Impedir conexões em portas ocupadas e não oferecer switches de outras organizações para seleção.
+- Exibir um aviso quando uma conexão puder formar um loop e permitir que a pessoa confirme a operação.
 - Representar as novas conexões no diagrama da rede.
 - Indicar visualmente as salas dos switches conectados.
 - Permitir identificar claramente o switch e a sala de origem e o switch e a sala de destino.
