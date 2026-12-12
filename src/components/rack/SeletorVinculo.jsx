@@ -9,16 +9,19 @@
 // Regras: porta de switch pode ligar a um patch panel (sempre pela FRENTE,
 // por patch cord) ou diretamente a outra porta de switch (cabo direto); a
 // frente do patch panel liga apenas a uma porta de switch. O próprio switch
-// em edição nunca aparece como destino.
+// em edição nunca aparece como destino. Switches de outras salas também são
+// destinos válidos: a lista os agrupa por sala e um cabo direto que fecharia
+// um loop de rede pede confirmação antes de ser aplicado.
 // GradePortasVinculo é exportada à parte para o PontoModal reutilizar.
 
-import { useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import {
   SearchIcon,
   SwitchIcon,
   PatchPanelIcon,
   ZapIcon,
 } from '../icons'
+import ConfirmDialog from '../sala/ConfirmDialog'
 import {
   listarPatchPanels,
   listarSwitches,
@@ -29,6 +32,8 @@ import {
   normalizarVinculo,
   vinculoApontaPara,
 } from '../../utils/racks'
+import { caminhoEntreSwitches } from '../../utils/conexoesSwitch'
+import { carregarSalas, corDaSala } from '../../utils/salas'
 import { ROTULO_LADO, rotuloPortaCurto } from './opcoes'
 
 // ---------- Grade visual de portas (reutilizável) ----------
@@ -227,6 +232,14 @@ function nomeDoTipo(tipo) {
   return tipo === 'patch_panel' ? 'patch panel' : 'switch'
 }
 
+// Caminho de switches como texto para o diálogo de loop, no formato
+// "A (Sala X) › B (Sala Y)". O nome da sala só entra quando existe.
+function textoCaminhoLoop(caminho) {
+  return caminho
+    .map((no) => (no.salaNome ? `${no.nome} (${no.salaNome})` : no.nome))
+    .join(' › ')
+}
+
 export default function SeletorVinculo({
   sala,
   equipamento,
@@ -245,6 +258,8 @@ export default function SeletorVinculo({
     () => vinculoAtual?.idDestino || ''
   )
   const [busca, setBusca] = useState('')
+  // Conexão que fecharia um loop e aguarda confirmação: { porta, caminho }
+  const [loopPendente, setLoopPendente] = useState(null)
 
   // Livre = sem vínculo, exceto o espelho da própria porta em edição
   // (regra "uma mesma porta/lado não pode ter dois vínculos")
@@ -260,18 +275,66 @@ export default function SeletorVinculo({
     return vinculo ? `ligada a ${vinculo}` : 'em uso'
   }
 
+  // Caminho de switches que uma conexão até `idDestino` fecharia — usado na
+  // seleção e no selo do resumo. Desconta o cabo que já sai da porta em
+  // edição: sem isso, o próprio vínculo atual apareceria como "caminho".
+  function caminhoDeLoop(idDestino) {
+    return caminhoEntreSwitches(carregarSalas(), equipamento.id, idDestino, {
+      ignorarPortaId: porta.id,
+    })
+  }
+
+  // Acervo completo do usuário. Recalcula quando a sala atual muda de
+  // identidade — o pai recarrega os dados após cada mutação.
+  const salasAcervo = useMemo(() => carregarSalas(), [sala])
+
+  // Mapa id do equipamento → sala em que ele está, sobre todas as salas:
+  // permite saber de onde vem cada candidato (local ou remoto) e rotular
+  // remotos no agrupamento, no cabeçalho e no resumo.
+  const salaDoEquipamento = useMemo(() => {
+    const mapa = new Map()
+    for (const item of salasAcervo) {
+      for (const rack of item.racks || []) {
+        for (const equip of rack.equipamentos || []) {
+          mapa.set(equip.id, item)
+        }
+      }
+    }
+    return mapa
+  }, [salasAcervo])
+
   const candidatos = useMemo(() => {
-    const lista =
-      tipoAlvo === 'patch_panel'
-        ? listarPatchPanels(sala)
-        : listarSwitches(sala)
-    return lista.filter((item) => item.id !== equipamento.id)
-  }, [sala, tipoAlvo, equipamento.id])
+    // Patch panels continuam sendo candidatos apenas da sala atual
+    if (tipoAlvo === 'patch_panel') {
+      return listarPatchPanels(sala).filter(
+        (item) => item.id !== equipamento.id
+      )
+    }
+    // Switches: os da sala atual primeiro, depois os das outras salas —
+    // salas em ordem alfabética (pt-BR) e, dentro de cada sala, por nome do
+    // equipamento. O próprio equipamento nunca aparece como destino.
+    const locais = listarSwitches(sala).filter(
+      (item) => item.id !== equipamento.id
+    )
+    const remotos = salasAcervo
+      .filter((item) => item.id !== sala.id)
+      .sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'))
+      .flatMap((outraSala) =>
+        listarSwitches(outraSala)
+          .filter((item) => item.id !== equipamento.id)
+          .sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'))
+      )
+    return [...locais, ...remotos]
+  }, [sala, tipoAlvo, equipamento.id, salasAcervo])
 
   const unico = candidatos.length === 1
   const equipamentoAlvo = unico
     ? candidatos[0]
     : candidatos.find((item) => item.id === equipamentoId) || null
+  const salaAlvo = equipamentoAlvo
+    ? salaDoEquipamento.get(equipamentoAlvo.id)
+    : null
+  const alvoRemoto = Boolean(salaAlvo && salaAlvo.id !== sala.id)
 
   const filtrados = useMemo(() => {
     const termo = busca.trim().toLowerCase()
@@ -282,6 +345,34 @@ export default function SeletorVinculo({
         .includes(termo)
     )
   }, [candidatos, busca])
+
+  // Grupos por sala para a lista — só quando há switches de outras salas
+  // (patch panels são sempre locais). `filtrados` preserva a ordem dos
+  // candidatos, então "Nesta sala" vem primeiro e cada sala remota aparece
+  // uma única vez, em sequência.
+  const gruposDeSalas = useMemo(() => {
+    if (tipoAlvo !== 'switch') return null
+    const temRemoto = filtrados.some(
+      (item) => salaDoEquipamento.get(item.id)?.id !== sala.id
+    )
+    if (!temRemoto) return null
+    const grupos = []
+    let atual = null
+    for (const item of filtrados) {
+      const salaDoItem = salaDoEquipamento.get(item.id)
+      if (!atual || atual.idSala !== salaDoItem?.id) {
+        atual = {
+          idSala: salaDoItem?.id,
+          titulo:
+            salaDoItem?.id === sala.id ? 'Nesta sala' : salaDoItem?.nome || '',
+          itens: [],
+        }
+        grupos.push(atual)
+      }
+      atual.itens.push(item)
+    }
+    return grupos
+  }, [tipoAlvo, filtrados, salaDoEquipamento, sala.id])
 
   const portasAlvo = useMemo(() => {
     if (!equipamentoAlvo) return []
@@ -306,13 +397,44 @@ export default function SeletorVinculo({
     setBusca('')
   }
 
-  function selecionarPortaAlvo(portaEscolhida) {
+  function aplicarPortaAlvo(portaEscolhida) {
     setTrocando(false)
     aoAlterar(criarVinculo(equipamentoAlvo, portaEscolhida))
   }
 
+  function selecionarPortaAlvo(portaEscolhida) {
+    // Alvo switch: um cabo direto novo pode fechar um loop de rede (inclusive
+    // paralelo, com dois cabos entre o mesmo par). Se existir caminho até o
+    // alvo, pede confirmação em vez de aplicar direto.
+    if (equipamentoAlvo.tipo === 'switch') {
+      const caminho = caminhoDeLoop(equipamentoAlvo.id)
+      if (caminho) {
+        setLoopPendente({ porta: portaEscolhida, caminho })
+        return
+      }
+    }
+    aplicarPortaAlvo(portaEscolhida)
+  }
+
+  function confirmarLoop() {
+    const pendente = loopPendente
+    setLoopPendente(null)
+    if (pendente) aplicarPortaAlvo(pendente.porta)
+  }
+
+  function cancelarLoop() {
+    // Cancelar não seleciona: apenas descarta a conexão pendente
+    setLoopPendente(null)
+  }
+
   if (mostraResumo) {
     const Icone = achado?.equipamento?.tipo === 'switch' ? SwitchIcon : PatchPanelIcon
+    // Sala do destino quando o vínculo cruza salas (buscarPortaVinculada
+    // sempre devolve `sala` no retorno não-nulo)
+    const salaDestino =
+      achado && achado.sala.id !== sala.id ? achado.sala : null
+    // Mesmo cálculo da seleção: o vínculo em exibição fecha um loop?
+    const fechaLoop = vinculoAtual ? caminhoDeLoop(vinculoAtual.idDestino) : null
     return (
       <div className="vinculo-resumo">
         <span className="vinculo-resumo-icone" aria-hidden="true">
@@ -328,6 +450,15 @@ export default function SeletorVinculo({
                   ? ` (${ROTULO_LADO[achado.vinculo.lado]})`
                   : ''}
               </span>
+              {salaDestino && (
+                <span className="vinculo-sala">
+                  <span
+                    className="vinculo-sala-ponto"
+                    style={{ background: corDaSala(salaDestino.cor) }}
+                  />
+                  {salaDestino.nome}
+                </span>
+              )}
             </>
           ) : (
             <>
@@ -337,6 +468,9 @@ export default function SeletorVinculo({
           )}
         </div>
         <div className="vinculo-resumo-acoes">
+          {fechaLoop && (
+            <span className="vinculo-aviso">⚠ Forma loop de rede</span>
+          )}
           <button
             type="button"
             className="vinculo-btn"
@@ -360,6 +494,9 @@ export default function SeletorVinculo({
   }
 
   if (candidatos.length === 0) {
+    // Candidatos vazio = nada local E nenhum remoto: switches de outras salas
+    // já entrariam na lista acima, então a mensagem "nesta sala" só aparece
+    // quando não existe switch em sala alguma.
     const tipo = nomeDoTipo(tipoAlvo)
     return (
       <div className="vinculo-vazio">
@@ -433,29 +570,51 @@ export default function SeletorVinculo({
             <p className="painel-nota">Nenhum equipamento encontrado.</p>
           )}
           <ul className="vinculo-equip-lista">
-            {filtrados.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className="vinculo-equip-card"
-                  onClick={() => setEquipamentoId(item.id)}
-                >
-                  <span className="vinculo-equip-icone" aria-hidden="true">
-                    {item.tipo === 'patch_panel' ? (
-                      <PatchPanelIcon size={15} />
-                    ) : (
-                      <SwitchIcon size={15} />
-                    )}
-                  </span>
-                  <span className="vinculo-equip-info">
-                    <strong>{item.nome}</strong>
-                    <span>
-                      {contarLivres(item, estaLivre)} de {totalPortas(item)}{' '}
-                      portas livres
-                    </span>
-                  </span>
-                </button>
-              </li>
+            {(gruposDeSalas || [
+              { idSala: null, titulo: null, itens: filtrados },
+            ]).map((grupo) => (
+              <Fragment key={grupo.idSala || 'unico'}>
+                {grupo.titulo && (
+                  <li className="vinculo-grupo">{grupo.titulo}</li>
+                )}
+                {grupo.itens.map((item) => {
+                  const salaDoItem = salaDoEquipamento.get(item.id)
+                  const remoto = Boolean(salaDoItem && salaDoItem.id !== sala.id)
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className="vinculo-equip-card"
+                        onClick={() => setEquipamentoId(item.id)}
+                      >
+                        <span className="vinculo-equip-icone" aria-hidden="true">
+                          {item.tipo === 'patch_panel' ? (
+                            <PatchPanelIcon size={15} />
+                          ) : (
+                            <SwitchIcon size={15} />
+                          )}
+                        </span>
+                        <span className="vinculo-equip-info">
+                          <strong>{item.nome}</strong>
+                          {remoto && (
+                            <span className="vinculo-sala">
+                              <span
+                                className="vinculo-sala-ponto"
+                                style={{ background: corDaSala(salaDoItem.cor) }}
+                              />
+                              {salaDoItem.nome}
+                            </span>
+                          )}
+                          <span>
+                            {contarLivres(item, estaLivre)} de{' '}
+                            {totalPortas(item)} portas livres
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </Fragment>
             ))}
           </ul>
         </div>
@@ -473,6 +632,18 @@ export default function SeletorVinculo({
                 )}
               </span>
               {equipamentoAlvo.nome}
+              {alvoRemoto && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="vinculo-sala">
+                    <span
+                      className="vinculo-sala-ponto"
+                      style={{ background: corDaSala(salaAlvo.cor) }}
+                    />
+                    {salaAlvo.nome}
+                  </span>
+                </>
+              )}
             </strong>
             <span className="vinculo-cabecalho-acoes">
               {candidatos.length > 1 && (
@@ -509,6 +680,22 @@ export default function SeletorVinculo({
             aoSelecionar={selecionarPortaAlvo}
           />
         </>
+      )}
+
+      {loopPendente && (
+        // Aviso, não exclusão: o botão de confirmar fica no estilo primário
+        // (perigo desligado de propósito)
+        <ConfirmDialog
+          titulo="Loop de rede"
+          texto={`Esta conexão fecha um loop de rede: ${textoCaminhoLoop(
+            loopPendente.caminho
+          )}, onde ${
+            loopPendente.caminho[0]?.nome || equipamento.nome
+          } é este switch. Quadros podem circular sem parar (tempestade de broadcast); em redes reais o STP bloqueia um dos caminhos. Conectar mesmo assim?`}
+          confirmarLabel="Conectar mesmo assim"
+          onConfirmar={confirmarLoop}
+          onCancelar={cancelarLoop}
+        />
       )}
     </div>
   )

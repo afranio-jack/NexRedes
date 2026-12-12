@@ -110,8 +110,39 @@ export function editarSala(id, dados) {
 }
 
 export function excluirSala(id) {
-  const salas = carregarSalas().filter((sala) => sala.id !== id)
-  salvarSalas(salas)
+  const salas = carregarSalas()
+  const alvo = salas.find((sala) => sala.id === id)
+
+  // Portas de OUTRAS salas podem apontar para equipamentos da sala excluída
+  // (vínculos entre salas): limpar esses espelhos antes de filtrar, enquanto
+  // os ids ainda existem. A limpeza é inline (sem importar utils/racks.js)
+  // porque racks.js já importa este módulo — evitar ciclo.
+  const idsEquipamentos = new Set()
+  for (const rack of alvo?.racks || []) {
+    for (const equipamento of rack.equipamentos || []) {
+      idsEquipamentos.add(equipamento.id)
+    }
+  }
+  if (idsEquipamentos.size > 0) {
+    for (const outraSala of salas) {
+      if (outraSala.id === id) continue
+      for (const rack of outraSala.racks || []) {
+        for (const equipamento of rack.equipamentos || []) {
+          for (const porta of equipamento.portas || []) {
+            const destino =
+              porta.vinculo?.idDestino ||
+              porta.vinculo?.id_destino ||
+              porta.vinculo?.equipamentoId
+            if (destino && idsEquipamentos.has(destino)) {
+              porta.vinculo = null
+            }
+          }
+        }
+      }
+    }
+  }
+
+  salvarSalas(salas.filter((sala) => sala.id !== id))
 }
 
 // Sugere o próximo código sequencial disponível: SALA-01, SALA-02, ...

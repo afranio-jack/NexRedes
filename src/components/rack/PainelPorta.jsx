@@ -101,7 +101,13 @@ function itemPontoRede(pontoRede) {
   }
 }
 
-function itemPortaVinculada(achado, titulo) {
+function rotuloComSala(achado, salaAtual) {
+  return achado?.sala && salaAtual && achado.sala.id !== salaAtual.id
+    ? ` — ${achado.sala.nome}`
+    : ''
+}
+
+function itemPortaVinculada(achado, titulo, salaAtual) {
   if (achado?.porta) {
     const lado = achado.vinculo?.lado
       ? ` (${ROTULO_LADO[achado.vinculo.lado]})`
@@ -110,7 +116,7 @@ function itemPortaVinculada(achado, titulo) {
       titulo,
       icone:
         achado.equipamento.tipo === 'switch' ? SwitchIcon : PatchPanelIcon,
-      rotulo: `${achado.equipamento.nome} / ${rotuloPortaCurto(achado.porta)}${lado}`,
+      rotulo: `${achado.equipamento.nome} / ${rotuloPortaCurto(achado.porta)}${lado}${rotuloComSala(achado, salaAtual)}`,
       clicavel: {
         equipamentoId: achado.equipamento.id,
         portaId: achado.porta.id,
@@ -148,7 +154,8 @@ function itensDaCadeia(sala, equipamento, porta) {
       itemPontoRede(ligadoAOutroSwitch ? porta.pontoRede : versoDoPP?.pontoRede),
       itemPortaVinculada(
         vinculado,
-        ligadoAOutroSwitch ? 'Switch' : 'Patch panel'
+        ligadoAOutroSwitch ? 'Switch' : 'Patch panel',
+        sala
       ),
       {
         titulo: 'Porta do switch',
@@ -169,7 +176,8 @@ function itensDaCadeia(sala, equipamento, porta) {
       },
       itemPortaVinculada(
         frente?.vinculo ? buscarPortaVinculada(sala, frente) : null,
-        'Porta do switch'
+        'Porta do switch',
+        sala
       ),
       itemCategoria,
     ]
@@ -181,7 +189,7 @@ function itensDaCadeia(sala, equipamento, porta) {
       icone: PatchPanelIcon,
       rotulo: `${equipamento.nome} / porta ${porta.numero} (frente)`,
     },
-    itemPortaVinculada(vinculado, 'Porta do switch'),
+    itemPortaVinculada(vinculado, 'Porta do switch', sala),
     itemCategoria,
   ]
 }
@@ -326,7 +334,7 @@ function ResumoPorta({
             </span>
             <div>
               <strong className="conexao-nome">
-                {vinculado.equipamento.nome} · porta {vinculado.porta.numero}
+                {vinculado.equipamento.nome} · porta {vinculado.porta.numero}{rotuloComSala(vinculado, sala)}
               </strong>
               <p className="conexao-detalhe">
                 {vinculado.equipamento.tipo === 'switch' &&

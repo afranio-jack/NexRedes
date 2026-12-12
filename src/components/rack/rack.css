@@ -2255,6 +2255,62 @@ button.cadeia-item.clicavel:hover {
   color: var(--text-muted);
 }
 
+/* Grupos por sala na lista de equipamentos — só existem quando há switches
+   de outras salas como candidatos (conexões entre salas) */
+
+.vinculo-grupo {
+  padding-top: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+/* Etiqueta de sala com ponto de cor — usada nos cartões remotos, no
+   cabeçalho do alvo e no resumo do vínculo */
+.vinculo-sala {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.vinculo-sala-ponto {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 999px;
+}
+
+/* O resumo estiliza todos os seus <span> (azul, 12px); a etiqueta de sala
+   volta ao tom atenuado para não competir com "Porta N" */
+.vinculo-resumo-texto span.vinculo-sala {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Selo de loop no resumo — âmbar dos tokens de atenção. Na coluna de ações
+   (flex com quebra) a base de 100% dá uma linha só para ele, acima dos
+   botões, sem empilhar os botões verticalmente */
+.vinculo-aviso {
+  flex-basis: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  color: var(--warning-fg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 /* Cabeçalho da etapa 2 — equipamento escolhido + ações */
 
 .vinculo-cabecalho {
